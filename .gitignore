@@ -1,27 +1,19 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+.pytest_cache/
 
 # Virtual environments
-venv/
-rag-env/
 .venv/
+venv/
 
-# Environment / secrets
+# Local configuration and secrets
 .env
+.streamlit/secrets.toml
 
-# ChromaDB vector store
-persist/
-
-# SQLite database (user data)
-chat_history.db
-
-# Streamlit local
-.streamlit/
-
-# System / editor
+# Editor and operating-system files
+.vscode/
+.DS_Store
+Thumbs.db
 *.swp
 *.swo
-*~
-.DS_Store
