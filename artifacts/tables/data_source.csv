@@ -1,0 +1,2 @@
+source,acquisition_success,endpoint_available,endpoint_http_status,endpoint_message,limitation
+synthetic offline demonstration sample,False,False,,"ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12)",No real SDSS rows were acquired; results describe only synthetic demo data.

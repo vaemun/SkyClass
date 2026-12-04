@@ -443,6 +443,7 @@ def evaluate_models(
                 "streamlit",
                 "joblib",
                 "requests",
+                "scipy",
             )
         },
     }

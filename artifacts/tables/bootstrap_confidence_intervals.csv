@@ -1,0 +1,9 @@
+metric,estimate,ci_2_5,ci_97_5,resamples,bootstrap_method,seed
+accuracy,0.9777777777777777,0.9333333333333333,1.0,1000,class-stratified percentile bootstrap,42
+balanced_accuracy,0.9333333333333332,0.7999999999999999,1.0,1000,class-stratified percentile bootstrap,42
+macro_precision,0.9866666666666667,0.9629629629629629,1.0,1000,class-stratified percentile bootstrap,42
+macro_recall,0.9333333333333332,0.7999999999999999,1.0,1000,class-stratified percentile bootstrap,42
+macro_f1,0.9561602418745275,0.8375350140056023,1.0,1000,class-stratified percentile bootstrap,42
+weighted_f1,0.9767699672461576,0.9210084033613444,1.0,1000,class-stratified percentile bootstrap,42
+log_loss,0.23042415748050446,0.15768451710151563,0.3354282351910404,1000,class-stratified percentile bootstrap,42
+multiclass_brier_score,0.09797332357581476,0.047358045687017944,0.1720063010683837,1000,class-stratified percentile bootstrap,42

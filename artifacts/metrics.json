@@ -1,0 +1,254 @@
+{
+  "analysis": {
+    "analysis_metadata_table": "artifacts/tables/analysis_metadata.csv",
+    "confusion_pairs_table": "artifacts/tables/confusion_pairs.csv",
+    "redshift_error_table": "artifacts/tables/error_by_redshift.csv",
+    "redshift_role": "analysis only, keyed by objID"
+  },
+  "bootstrap": {
+    "confidence_level": 0.95,
+    "intervals": {
+      "accuracy": {
+        "ci_2_5": 0.9333333333333333,
+        "ci_97_5": 1.0,
+        "estimate": 0.9777777777777777
+      },
+      "balanced_accuracy": {
+        "ci_2_5": 0.7999999999999999,
+        "ci_97_5": 1.0,
+        "estimate": 0.9333333333333332
+      },
+      "log_loss": {
+        "ci_2_5": 0.15768451710151563,
+        "ci_97_5": 0.3354282351910404,
+        "estimate": 0.23042415748050446
+      },
+      "macro_f1": {
+        "ci_2_5": 0.8375350140056023,
+        "ci_97_5": 1.0,
+        "estimate": 0.9561602418745275
+      },
+      "macro_precision": {
+        "ci_2_5": 0.9629629629629629,
+        "ci_97_5": 1.0,
+        "estimate": 0.9866666666666667
+      },
+      "macro_recall": {
+        "ci_2_5": 0.7999999999999999,
+        "ci_97_5": 1.0,
+        "estimate": 0.9333333333333332
+      },
+      "multiclass_brier_score": {
+        "ci_2_5": 0.047358045687017944,
+        "ci_97_5": 0.1720063010683837,
+        "estimate": 0.09797332357581476
+      },
+      "weighted_f1": {
+        "ci_2_5": 0.9210084033613444,
+        "ci_97_5": 1.0,
+        "estimate": 0.9767699672461576
+      }
+    },
+    "method": "class-stratified percentile bootstrap",
+    "resamples": 1000,
+    "seed": 42
+  },
+  "calibration": "sigmoid, stratified three-fold cross-validation on train+validation",
+  "data_source": {
+    "acquisition_note": "ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12)",
+    "acquisition_success": false,
+    "endpoint_probe": {
+      "available": false,
+      "http_status": null,
+      "message": "ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12)",
+      "probe_rows": 0
+    },
+    "limitation": "No real SDSS rows were acquired; results describe only synthetic demo data.",
+    "source": "synthetic offline demonstration sample"
+  },
+  "dataset": {
+    "class_counts": {
+      "GALAXY": 105,
+      "QSO": 31,
+      "STAR": 164
+    },
+    "class_distribution_table": "artifacts/tables/class_distribution.csv",
+    "rows_after_quality_cuts": 300,
+    "split_fractions": {
+      "test": 0.15,
+      "train": 0.7,
+      "validation": 0.15
+    },
+    "split_rows": {
+      "test": 45,
+      "train": 210,
+      "validation": 45
+    },
+    "split_sizes_table": "artifacts/tables/split_sizes.csv"
+  },
+  "feature_importance_top": [
+    {
+      "feature": "psf_minus_model_r",
+      "mean_macro_f1_decrease": 0.39376660147323156,
+      "std_macro_f1_decrease": 0.044729610067027886
+    },
+    {
+      "feature": "u_g",
+      "mean_macro_f1_decrease": 0.12397171480472031,
+      "std_macro_f1_decrease": 0.054155130663791316
+    },
+    {
+      "feature": "u_r",
+      "mean_macro_f1_decrease": 0.11463194166555508,
+      "std_macro_f1_decrease": 0.047975597698838475
+    },
+    {
+      "feature": "magerr_r",
+      "mean_macro_f1_decrease": 0.09849903288201153,
+      "std_macro_f1_decrease": 0.042380005543960875
+    },
+    {
+      "feature": "magerr_i",
+      "mean_macro_f1_decrease": 0.07214975845410625,
+      "std_macro_f1_decrease": 0.010294956889958243
+    }
+  ],
+  "feature_list_file": "artifacts/feature_list.json",
+  "figures": [
+    "bootstrap_intervals.png",
+    "class_distribution.png",
+    "confidence_by_error.png",
+    "confusion_matrix.png",
+    "error_by_redshift.png",
+    "feature_importance.png",
+    "per_class_performance.png"
+  ],
+  "misclassified_test_rows": 1,
+  "model_comparison": [
+    {
+      "accuracy": 0.9777777777777777,
+      "balanced_accuracy": 0.9333333333333332,
+      "log_loss": 0.23042415748050446,
+      "macro_f1": 0.9561602418745275,
+      "macro_precision": 0.9866666666666667,
+      "macro_recall": 0.9333333333333332,
+      "model": "logistic_baseline",
+      "multiclass_brier_score": 0.09797332357581476,
+      "selected": true,
+      "validation_macro_f1": 0.9194444444444444,
+      "weighted_f1": 0.9767699672461576
+    },
+    {
+      "accuracy": 0.9555555555555556,
+      "balanced_accuracy": 0.8666666666666667,
+      "log_loss": 0.17912540405022376,
+      "macro_f1": 0.9033333333333333,
+      "macro_precision": 0.9743589743589745,
+      "macro_recall": 0.8666666666666667,
+      "model": "random_forest",
+      "multiclass_brier_score": 0.09025888888888887,
+      "selected": false,
+      "validation_macro_f1": 0.8760683760683761,
+      "weighted_f1": 0.9508888888888889
+    },
+    {
+      "accuracy": 0.9777777777777777,
+      "balanced_accuracy": 0.9333333333333332,
+      "log_loss": 0.20407238546167852,
+      "macro_f1": 0.9561602418745275,
+      "macro_precision": 0.9866666666666667,
+      "macro_recall": 0.9333333333333332,
+      "model": "hist_gradient_boosting",
+      "multiclass_brier_score": 0.045843275922226985,
+      "selected": false,
+      "validation_macro_f1": 0.8375350140056023,
+      "weighted_f1": 0.9767699672461576
+    },
+    {
+      "accuracy": 0.5333333333333333,
+      "balanced_accuracy": 0.3333333333333333,
+      "log_loss": 16.820371581588002,
+      "macro_f1": 0.2318840579710145,
+      "macro_precision": 0.17777777777777778,
+      "macro_recall": 0.3333333333333333,
+      "model": "majority_baseline",
+      "multiclass_brier_score": 0.9333333333333333,
+      "selected": false,
+      "validation_macro_f1": 0.2380952380952381,
+      "weighted_f1": 0.3710144927536232
+    }
+  ],
+  "model_file": "artifacts/skyclass_model.joblib",
+  "package_versions": {
+    "joblib": "1.5.1",
+    "matplotlib": "3.10.3",
+    "numpy": "2.2.6",
+    "pandas": "2.3.0",
+    "requests": "2.32.4",
+    "scikit-learn": "1.7.0",
+    "scipy": "1.18.1",
+    "streamlit": "1.46.1"
+  },
+  "per_class_metrics": [
+    {
+      "class": "STAR",
+      "f1": 0.9795918367346939,
+      "precision": 0.96,
+      "recall": 1.0,
+      "support": 24
+    },
+    {
+      "class": "GALAXY",
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "support": 16
+    },
+    {
+      "class": "QSO",
+      "f1": 0.8888888888888888,
+      "precision": 1.0,
+      "recall": 0.8,
+      "support": 5
+    }
+  ],
+  "seed": 42,
+  "selected_model": "logistic_baseline",
+  "selected_model_params": {
+    "C": 1.0
+  },
+  "tables": [
+    "analysis_metadata.csv",
+    "bootstrap_confidence_intervals.csv",
+    "class_distribution.csv",
+    "confusion_matrix.csv",
+    "confusion_matrix_normalized.csv",
+    "confusion_pairs.csv",
+    "data_source.csv",
+    "error_by_redshift.csv",
+    "feature_importance.csv",
+    "misclassified_test.csv",
+    "model_comparison.csv",
+    "per_class_metrics.csv",
+    "reliability.csv",
+    "split_sizes.csv",
+    "test_predictions.csv"
+  ],
+  "test_error_rate": 0.022222222222222223,
+  "test_metrics": {
+    "accuracy": 0.9777777777777777,
+    "balanced_accuracy": 0.9333333333333332,
+    "log_loss": 0.23042415748050446,
+    "macro_f1": 0.9561602418745275,
+    "macro_precision": 0.9866666666666667,
+    "macro_recall": 0.9333333333333332,
+    "multiclass_brier_score": 0.09797332357581476,
+    "weighted_f1": 0.9767699672461576
+  },
+  "validation_macro_f1_by_model": {
+    "hist_gradient_boosting": 0.8375350140056023,
+    "logistic_baseline": 0.9194444444444444,
+    "majority_baseline": 0.2380952380952381,
+    "random_forest": 0.8760683760683761
+  }
+}
