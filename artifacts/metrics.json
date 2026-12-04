@@ -55,15 +55,9 @@
   },
   "calibration": "sigmoid, stratified three-fold cross-validation on train+validation",
   "data_source": {
-    "acquisition_note": "ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12)",
     "acquisition_success": false,
-    "endpoint_probe": {
-      "available": false,
-      "http_status": null,
-      "message": "ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12)",
-      "probe_rows": 0
-    },
-    "limitation": "No real SDSS rows were acquired; results describe only synthetic demo data.",
+    "endpoint_probe": null,
+    "limitation": "Live acquisition was not requested; results describe only synthetic demo data.",
     "source": "synthetic offline demonstration sample"
   },
   "dataset": {

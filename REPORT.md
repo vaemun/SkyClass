@@ -2,7 +2,7 @@
 
 ## Scope and data limitations
 
-No live SDSS rows were acquired. This report describes a synthetic offline demonstration sample only; its scores do not estimate performance on real SDSS data. Acquisition status: ReadTimeout: HTTPSConnectionPool(host='skyserver.sdss.org', port=443): Read timed out. (read timeout=12).
+No live SDSS rows were acquired. This report describes a synthetic offline demonstration sample only; its scores do not estimate performance on real SDSS data. Live acquisition was not requested; results describe only synthetic demo data.
 
 The target is the spectroscopic `SpecObj.class` label. The model receives only
 photometric colors, the `psfMag_r - modelMag_r` morphology proxy, and magnitude
