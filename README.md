@@ -61,6 +61,24 @@ The SDSS acquisition utility can also be used from `skyclass.data`. Its status
 and data provenance are preserved in generated artifacts; no acquisition is
 claimed unless the service returned valid rows.
 
+## Current offline-demo results
+
+These values describe the checked-in synthetic sample only and are not SDSS
+generalization results:
+
+- Synthetic rows: 300
+- Held-out test rows: 45
+- Test accuracy: 0.9777777777777777
+- Test balanced accuracy: 0.9333333333333332
+- Test macro F1: 0.9561602418745275
+- Test weighted F1: 0.9767699672461576
+- STAR precision / recall / F1: 0.96 / 1.0 / 0.9795918367346939
+- GALAXY precision / recall / F1: 1.0 / 1.0 / 1.0
+- QSO precision / recall / F1: 1.0 / 0.8 / 0.8888888888888888
+
+The no-SDSS-acquisition limitation is stated in `metrics.json`, `REPORT.md`,
+and `artifacts/tables/data_source.csv`.
+
 ## License
 
 This project is distributed under the MIT License. See `LICENSE`.
