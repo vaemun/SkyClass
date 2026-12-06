@@ -17,6 +17,20 @@ is **0.9272**. Per-class recall:
 | GALAXY | 0.9802 | 8750 |
 | QSO | 0.8913 | 3358 |
 
+Seed sensitivity across seeds 42, 43, 44, 45, 46; the shipped model is the
+seed-42 model.
+
+| Metric | Mean | Sample standard deviation |
+|---|---:|---:|
+| Macro F1 | 0.9295 | 0.0015 |
+| STAR recall | 0.9123 | 0.0032 |
+| GALAXY recall | 0.9772 | 0.0020 |
+| QSO recall | 0.8962 | 0.0044 |
+
+This spread reflects split, selection and training randomness, is not a
+confidence interval, and differs from the bootstrap interval, which covers
+test-set sampling only.
+
 ## Key findings
 
 - For QSOs at z=2.5–3.5, the error rate was

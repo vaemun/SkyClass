@@ -1113,6 +1113,19 @@ def write_readme(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         f"| {row['class']} | {row['recall']:.4f} | {row['support']} |"
         for row in metrics["per_class_metrics"]
     )
+    seed_sensitivity = metrics["seed_sensitivity"]
+    seed_numbers = ", ".join(str(seed) for seed in seed_sensitivity["seeds"])
+    seed_metrics = (
+        ("Macro F1", "macro_f1"),
+        ("STAR recall", "star_recall"),
+        ("GALAXY recall", "galaxy_recall"),
+        ("QSO recall", "qso_recall"),
+    )
+    seed_rows = "\n".join(
+        f"| {label} | {seed_sensitivity['summary'][key]['mean']:.4f} | "
+        f"{seed_sensitivity['summary'][key]['std']:.4f} |"
+        for label, key in seed_metrics
+    )
     tables_dir = metrics_path.parent / "tables"
     qso_locus_table = pd.read_csv(tables_dir / "qso_stellar_locus_check.csv")
     qso_locus = qso_locus_table.loc[
@@ -1162,6 +1175,17 @@ is **{scores['macro_recall']:.4f}**. Per-class recall:
 | Class | Recall | Test support |
 |---|---:|---:|
 {recalls}
+
+Seed sensitivity across seeds {seed_numbers}; the shipped model is the
+seed-{metrics['seed']} model.
+
+| Metric | Mean | Sample standard deviation |
+|---|---:|---:|
+{seed_rows}
+
+This spread reflects split, selection and training randomness, is not a
+confidence interval, and differs from the bootstrap interval, which covers
+test-set sampling only.
 
 ## Key findings
 
