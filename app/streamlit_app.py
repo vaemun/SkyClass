@@ -23,6 +23,7 @@ from skyclass.config import (  # noqa: E402
 )
 from skyclass.predict import (  # noqa: E402
     load_model,
+    load_example_observation,
     predict_frame,
     predict_observation,
     validate_photometry_input,
@@ -58,20 +59,8 @@ def predict_tab(model_bundle: dict) -> None:
         "model magnitude. Identifiers, coordinates, redshift, and spectroscopy "
         "are not accepted as model inputs."
     )
-    if st.button("Load example star photometry"):
-        example = {
-            "psfMag_u": 18.2,
-            "psfMag_g": 17.1,
-            "psfMag_r": 16.7,
-            "psfMag_i": 16.55,
-            "psfMag_z": 16.49,
-            "psfMagErr_u": 0.025,
-            "psfMagErr_g": 0.015,
-            "psfMagErr_r": 0.012,
-            "psfMagErr_i": 0.012,
-            "psfMagErr_z": 0.018,
-            "modelMag_r": 16.694,
-        }
+    if st.button("Load an object from the real sample"):
+        example = load_example_observation()
         for name, value in example.items():
             st.session_state[f"input_{name}"] = value
         st.rerun()
@@ -88,6 +77,11 @@ def predict_tab(model_bundle: dict) -> None:
         "psfMagErr_i": 0.012,
         "psfMagErr_z": 0.018,
         "modelMag_r": 16.694,
+        "extinction_u": 0.0,
+        "extinction_g": 0.0,
+        "extinction_r": 0.0,
+        "extinction_i": 0.0,
+        "extinction_z": 0.0,
     }
     labels = {
         "psfMag_u": "PSF u magnitude",
@@ -101,6 +95,11 @@ def predict_tab(model_bundle: dict) -> None:
         "psfMagErr_i": "i magnitude error",
         "psfMagErr_z": "z magnitude error",
         "modelMag_r": "Model r magnitude",
+        "extinction_u": "u extinction",
+        "extinction_g": "g extinction",
+        "extinction_r": "r extinction",
+        "extinction_i": "i extinction",
+        "extinction_z": "z extinction",
     }
     with st.form("single_prediction"):
         columns = st.columns(3)
@@ -134,6 +133,13 @@ def predict_tab(model_bundle: dict) -> None:
                 "Probabilities are model confidence estimates, not calibrated "
                 "physical certainty."
             )
+            if result["confidence"] < 0.6:
+                st.warning("Low confidence: review the input and interpret this label cautiously.")
+            if result["predicted_class"] in {"STAR", "QSO"}:
+                st.info(
+                    "Photometry alone cannot verify a QSO redshift; QSOs near "
+                    "redshift 2.5–3.5 can overlap the stellar colour locus."
+                )
         except (ValueError, KeyError) as exc:
             st.error(str(exc))
 
@@ -204,27 +210,23 @@ def error_analysis_tab() -> None:
 def about_tab() -> None:
     st.subheader("About SkyClass")
     st.markdown(
-        """
-        SkyClass predicts the STAR, GALAXY, or QSO reference label from
-        photometry only. It is an educational classification and error-analysis
-        demo, not an astrophysical catalog-quality claim.
-
-        The checked-in sample is synthetic and offline; it is not represented as
-        acquired SDSS data. The acquisition utility queries SDSS DR17 SkyServer
-        in deterministic `objID` modulo partitions and caches source data only
-        after a successful response. To attempt acquisition and use the sample
-        automatically if it fails, run `python scripts/run_all.py --acquire`.
-
-        The model is loaded from the saved artifact and is never retrained by
-        this app. Model results and their limitations are documented in
-        `REPORT.md`.
-        """
+        "SkyClass predicts the spectroscopic reference label from photometry "
+        "only. It is a research/demo classifier, not an astrophysical catalog "
+        "quality claim. Redshift, coordinates, IDs, and spectroscopy are never "
+        "model inputs. The saved model is loaded without retraining."
     )
     if METRICS_PATH.exists():
         metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+        source = metrics["data_source"]
+        dataset = metrics["dataset"]
         st.json(
             {
-                "data_source": metrics["data_source"],
+                "data_source": source.get("source"),
+                "acquired_at_utc": source.get("date_utc"),
+                "rows_after_quality_cuts": dataset["rows_after_quality_cuts"],
+                "quality_cuts": source.get("quality_cuts"),
+                "cut_counts": source.get("cut_counts"),
+                "sample_partitioning": source.get("partition_rule"),
                 "model": metrics["selected_model"],
                 "features": metrics["feature_list_file"],
                 "forbidden_inputs": [

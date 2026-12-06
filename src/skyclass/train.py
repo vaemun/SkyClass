@@ -15,10 +15,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
 from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import StandardScaler
 
-from skyclass.config import SEED
+from skyclass.config import FORBIDDEN_FEATURE_COLUMNS, SEED
 from skyclass.features import FEATURE_NAMES, compute_features
+
+COLOR_FEATURES = ("u_g", "g_r", "r_i", "i_z", "u_r", "g_i")
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,9 @@ class DataSplits:
 def make_splits(frame: pd.DataFrame) -> DataSplits:
     """Create stratified 70/15/15 partitions without putting identifiers in X."""
     features = compute_features(frame)
+    forbidden = set(features.columns).intersection(FORBIDDEN_FEATURE_COLUMNS)
+    if forbidden:
+        raise AssertionError(f"Forbidden columns entered model features: {sorted(forbidden)}")
     labels = frame["class"].reset_index(drop=True).astype(str)
     ids = frame["objID"].reset_index(drop=True)
     indices = np.arange(len(frame))
@@ -86,8 +92,8 @@ def _pipeline(classifier: Any, *, scale: bool = False) -> Pipeline:
 def _model_candidates() -> dict[str, list[dict[str, Any]]]:
     return {
         "random_forest": [
-            {"n_estimators": 200, "max_depth": None, "min_samples_leaf": 1},
-            {"n_estimators": 200, "max_depth": 12, "min_samples_leaf": 2},
+            {"n_estimators": 40, "max_depth": None, "min_samples_leaf": 1},
+            {"n_estimators": 40, "max_depth": 16, "min_samples_leaf": 2},
         ],
         "hist_gradient_boosting": [
             {"max_iter": 100, "max_leaf_nodes": 15},
@@ -101,35 +107,81 @@ def _estimator(name: str, params: dict[str, Any] | None = None) -> Pipeline:
     if name == "majority_baseline":
         return _pipeline(DummyClassifier(strategy="most_frequent"))
     if name == "logistic_baseline":
-        return _pipeline(
-            LogisticRegression(
-                C=1.0,
-                class_weight="balanced",
-                max_iter=5000,
-                random_state=SEED,
-                solver="saga",
-            ),
-            scale=True,
+        return Pipeline(
+            [
+                (
+                    "colors_only",
+                    ColumnTransformer(
+                        [("colors", "passthrough", list(COLOR_FEATURES))],
+                        remainder="drop",
+                        verbose_feature_names_out=False,
+                    ),
+                ),
+                ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
+                ("scaler", StandardScaler()),
+                (
+                    "classifier",
+                    LogisticRegression(
+                        C=1.0,
+                        class_weight="balanced",
+                        max_iter=1000,
+                        random_state=SEED,
+                        solver="lbfgs",
+                    ),
+                ),
+            ]
         )
-    if name == "random_forest":
+    if name in {"random_forest", "random_forest_unweighted", "random_forest_oversampled"}:
         return _pipeline(
             RandomForestClassifier(
-                class_weight="balanced_subsample",
+                class_weight=(
+                    "balanced_subsample"
+                    if name == "random_forest"
+                    else None
+                ),
                 n_jobs=1,
                 random_state=SEED,
                 **params,
             )
         )
-    if name == "hist_gradient_boosting":
+    if name in {"hist_gradient_boosting", "hist_gradient_boosting_unweighted"}:
         return _pipeline(
             HistGradientBoostingClassifier(
-                class_weight="balanced",
+                class_weight="balanced" if name == "hist_gradient_boosting" else None,
                 early_stopping=False,
                 random_state=SEED,
                 **params,
             )
         )
     raise ValueError(f"Unknown model: {name}")
+
+
+def _oversample(X: pd.DataFrame, y: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+    """Randomly oversample minority classes using training rows only."""
+    rng = np.random.default_rng(SEED)
+    class_indices = [np.flatnonzero(y.to_numpy() == label) for label in sorted(y.unique())]
+    target_size = max(len(indices) for indices in class_indices)
+    sampled = np.concatenate(
+        [
+            rng.choice(indices, size=target_size, replace=len(indices) < target_size)
+            for indices in class_indices
+        ]
+    )
+    rng.shuffle(sampled)
+    return X.iloc[sampled].reset_index(drop=True), y.iloc[sampled].reset_index(drop=True)
+
+
+def _fit_candidate(
+    name: str,
+    params: dict[str, Any],
+    X: pd.DataFrame,
+    y: pd.Series,
+) -> Pipeline:
+    if name == "random_forest_oversampled":
+        X_fit, y_fit = _oversample(X, y)
+    else:
+        X_fit, y_fit = X, y
+    return _estimator(name, params).fit(X_fit, y_fit)
 
 
 def fit_models(splits: DataSplits) -> dict[str, Any]:
@@ -164,10 +216,11 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
     )
     selected_params["logistic_baseline"] = {"C": 1.0}
 
+    selection_names = tuple(_model_candidates())
     for model_name, candidates in _model_candidates().items():
         best_score = -1.0
         for params in candidates:
-            candidate = _estimator(model_name, params).fit(splits.X_train, splits.y_train)
+            candidate = _fit_candidate(model_name, params, splits.X_train, splits.y_train)
             score = float(
                 f1_score(
                     splits.y_validation,
@@ -183,8 +236,30 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
                 selected_params[model_name] = dict(params)
         validation_scores[model_name] = best_score
 
+    for model_name, base_name in (
+        ("random_forest_unweighted", "random_forest"),
+        ("hist_gradient_boosting_unweighted", "hist_gradient_boosting"),
+        ("random_forest_oversampled", "random_forest"),
+    ):
+        params = dict(selected_params[base_name])
+        estimator = _fit_candidate(model_name, params, splits.X_train, splits.y_train)
+        validation_estimators[model_name] = estimator
+        selected_params[model_name] = params
+        validation_scores[model_name] = float(
+            f1_score(
+                splits.y_validation,
+                estimator.predict(splits.X_validation),
+                labels=sorted(splits.y_train.unique()),
+                average="macro",
+                zero_division=0,
+            )
+        )
+
     winner = max(
-        (name for name in validation_scores if name != "majority_baseline"),
+        (
+            name
+            for name in ("logistic_baseline", "random_forest", "hist_gradient_boosting")
+        ),
         key=validation_scores.get,
     )
     development_X = pd.concat(
@@ -194,10 +269,22 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
         [splits.y_train, splits.y_validation], ignore_index=True
     )
     fitted_models: dict[str, Any] = {}
-    for model_name in ("majority_baseline", "logistic_baseline", *tuple(_model_candidates())):
-        params = selected_params.get(model_name, {})
-        fitted_models[model_name] = _estimator(model_name, params).fit(
-            development_X, development_y
+    all_names = (
+        "majority_baseline",
+        "logistic_baseline",
+        "random_forest",
+        "hist_gradient_boosting",
+        "random_forest_unweighted",
+        "hist_gradient_boosting_unweighted",
+        "random_forest_oversampled",
+    )
+    for model_name in all_names:
+        params = selected_params.get(model_name)
+        if params is None:
+            base_name = model_name.removesuffix("_unweighted").removesuffix("_oversampled")
+            params = selected_params.get(base_name, {})
+        fitted_models[model_name] = _fit_candidate(
+            model_name, params, development_X, development_y
         )
 
     selected_base = _estimator(winner, selected_params[winner])
@@ -219,4 +306,5 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
         "validation_estimators": validation_estimators,
         "development_X": development_X,
         "development_y": development_y,
+        "selection_names": selection_names,
     }

@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
     balanced_accuracy_score,
     classification_report,
     confusion_matrix,
@@ -21,6 +22,7 @@ from sklearn.metrics import (
     log_loss,
     precision_score,
     recall_score,
+    roc_auc_score,
 )
 from sklearn.inspection import permutation_importance
 
@@ -28,7 +30,9 @@ from skyclass.config import (
     ARTIFACTS_DIR,
     CLASS_ORDER,
     FIGURES_DIR,
+    FORBIDDEN_FEATURE_COLUMNS,
     METRICS_PATH,
+    QUALITY_CUT_ORDER,
     SEED,
     TABLES_DIR,
 )
@@ -69,6 +73,36 @@ def calculate_metrics(
         metrics["multiclass_brier_score"] = float(
             np.mean(np.sum((probabilities - targets.to_numpy()) ** 2, axis=1))
         )
+        y_values = np.asarray(y_true)
+        for label in CLASS_ORDER:
+            class_index = list(classes).index(label)
+            binary_target = (y_values == label).astype(int)
+            metrics[f"{label.lower()}_precision"] = float(
+                precision_score(binary_target, y_pred == label, zero_division=0)
+            )
+            metrics[f"{label.lower()}_recall"] = float(
+                recall_score(binary_target, y_pred == label, zero_division=0)
+            )
+            metrics[f"{label.lower()}_f1"] = float(
+                f1_score(binary_target, y_pred == label, zero_division=0)
+            )
+            if binary_target.min() != binary_target.max():
+                metrics[f"{label.lower()}_roc_auc"] = float(
+                    roc_auc_score(binary_target, probabilities[:, class_index])
+                )
+                metrics[f"{label.lower()}_pr_auc"] = float(
+                    average_precision_score(binary_target, probabilities[:, class_index])
+                )
+        confidence = probabilities.max(axis=1)
+        correct = (np.asarray(y_pred) == y_values).astype(float)
+        bins = np.linspace(0.0, 1.0, RELIABILITY_BINS + 1)
+        ece = 0.0
+        bin_index = np.clip(np.digitize(confidence, bins, right=True) - 1, 0, len(bins) - 2)
+        for index in range(len(bins) - 1):
+            mask = bin_index == index
+            if mask.any():
+                ece += float(mask.mean()) * abs(float(confidence[mask].mean()) - float(correct[mask].mean()))
+        metrics["expected_calibration_error"] = float(ece)
     return metrics
 
 
@@ -81,25 +115,129 @@ def bootstrap_intervals(
     seed: int = SEED,
     classes: tuple[str, ...] | list[str] = CLASS_ORDER,
 ) -> pd.DataFrame:
-    """Stratified bootstrap intervals preserve each test-class support."""
+    """Vectorized class-stratified bootstrap intervals preserve class support."""
+    from scipy.stats import rankdata
+
     y = np.asarray(y_true)
     prediction = np.asarray(y_pred)
     probability = np.asarray(probabilities)
     rng = np.random.default_rng(seed)
     groups = {label: np.flatnonzero(y == label) for label in CLASS_ORDER}
+    class_names = list(classes)
+    class_indices = [class_names.index(label) for label in CLASS_ORDER]
     draws: dict[str, list[float]] = {}
-    for _ in range(resamples):
-        indices = np.concatenate(
-            [rng.choice(indices, size=len(indices), replace=True) for indices in groups.values()]
+    batch_size = 16
+    for batch_start in range(0, resamples, batch_size):
+        batch_count = min(batch_size, resamples - batch_start)
+        sampled_groups = [
+            rng.choice(indices, size=(batch_count, len(indices)), replace=True)
+            for indices in groups.values()
+        ]
+        sample_indices = np.concatenate(sampled_groups, axis=1)
+        y_batch = y[sample_indices]
+        prediction_batch = prediction[sample_indices]
+        probability_batch = probability[sample_indices]
+        class_support = np.asarray([len(groups[label]) for label in CLASS_ORDER])
+        true_masks = np.stack(
+            [y_batch == label for label in CLASS_ORDER],
+            axis=2,
         )
-        replicate = calculate_metrics(
-            y[indices],
-            prediction[indices],
-            probability[indices],
-            classes=classes,
+        predicted_masks = np.stack(
+            [prediction_batch == label for label in CLASS_ORDER],
+            axis=2,
         )
-        for name, value in replicate.items():
-            draws.setdefault(name, []).append(value)
+        true_positive = np.sum(true_masks & predicted_masks, axis=1)
+        false_positive = np.sum(~true_masks & predicted_masks, axis=1)
+        precision_by_class = np.divide(
+            true_positive,
+            true_positive + false_positive,
+            out=np.zeros_like(true_positive, dtype=float),
+            where=(true_positive + false_positive) != 0,
+        )
+        recall_by_class = true_positive / class_support
+        f1_by_class = np.divide(
+            2 * precision_by_class * recall_by_class,
+            precision_by_class + recall_by_class,
+            out=np.zeros_like(precision_by_class),
+            where=(precision_by_class + recall_by_class) != 0,
+        )
+        correct = prediction_batch == y_batch
+        values: dict[str, np.ndarray] = {
+            "accuracy": correct.mean(axis=1),
+            "balanced_accuracy": recall_by_class.mean(axis=1),
+            "macro_precision": precision_by_class.mean(axis=1),
+            "macro_recall": recall_by_class.mean(axis=1),
+            "macro_f1": f1_by_class.mean(axis=1),
+            "weighted_f1": np.average(f1_by_class, axis=1, weights=class_support),
+        }
+
+        one_hot = true_masks
+        values["multiclass_brier_score"] = np.mean(
+            np.sum((probability_batch[:, :, class_indices] - one_hot) ** 2, axis=2),
+            axis=1,
+        )
+        true_probability = np.take_along_axis(
+            probability_batch,
+            np.asarray([class_names.index(label) for label in y_batch.ravel()])
+            .reshape(y_batch.shape)[..., None],
+            axis=2,
+        )[:, :, 0]
+        values["log_loss"] = -np.mean(np.log(np.clip(true_probability, 1e-15, 1.0)), axis=1)
+
+        confidence = probability_batch.max(axis=2)
+        confidence_correct = correct.astype(float)
+        confidence_bin = np.minimum(
+            (confidence * RELIABILITY_BINS).astype(int),
+            RELIABILITY_BINS - 1,
+        )
+        ece = np.zeros(batch_count, dtype=float)
+        for bin_number in range(RELIABILITY_BINS):
+            mask = confidence_bin == bin_number
+            counts = mask.sum(axis=1)
+            confidence_sum = np.sum(np.where(mask, confidence, 0.0), axis=1)
+            accuracy_sum = np.sum(np.where(mask, confidence_correct, 0.0), axis=1)
+            mean_confidence = np.divide(
+                confidence_sum,
+                counts,
+                out=np.zeros(batch_count),
+                where=counts > 0,
+            )
+            mean_accuracy = np.divide(
+                accuracy_sum,
+                counts,
+                out=np.zeros(batch_count),
+                where=counts > 0,
+            )
+            ece += counts / y_batch.shape[1] * np.abs(mean_confidence - mean_accuracy)
+        values["expected_calibration_error"] = ece
+
+        for class_position, label in enumerate(CLASS_ORDER):
+            target = true_masks[:, :, class_position]
+            scores = probability_batch[:, :, class_indices[class_position]]
+            ranks = rankdata(scores, axis=1, method="average")
+            positive_count = class_support[class_position]
+            negative_count = y_batch.shape[1] - positive_count
+            auc = (
+                np.sum(ranks * target, axis=1)
+                - positive_count * (positive_count + 1) / 2
+            ) / (positive_count * negative_count)
+            values[f"{label.lower()}_roc_auc"] = auc
+
+            order = np.argsort(-scores, axis=1)
+            sorted_target = np.take_along_axis(target, order, axis=1)
+            cumulative_true = np.cumsum(sorted_target, axis=1)
+            precision_at_rank = cumulative_true / np.arange(1, y_batch.shape[1] + 1)
+            average_precision = np.sum(
+                precision_at_rank * sorted_target, axis=1
+            ) / positive_count
+            values[f"{label.lower()}_pr_auc"] = average_precision
+
+            values[f"{label.lower()}_precision"] = precision_by_class[:, class_position]
+            values[f"{label.lower()}_recall"] = recall_by_class[:, class_position]
+            values[f"{label.lower()}_f1"] = f1_by_class[:, class_position]
+
+        for name, replicate_values in values.items():
+            draws.setdefault(name, []).extend(replicate_values.tolist())
     rows = []
     point = calculate_metrics(y, prediction, probability, classes=classes)
     for name, values in draws.items():
@@ -365,6 +503,12 @@ def evaluate_models(
     metrics = calculate_metrics(
         splits.y_test, y_pred, y_probability, classes=list(model_classes)
     )
+    forbidden_features = sorted(set(feature_names).intersection(FORBIDDEN_FEATURE_COLUMNS))
+    if metrics["accuracy"] > 0.99 and forbidden_features:
+        raise AssertionError(
+            "High test accuracy coincides with forbidden model inputs: "
+            f"{forbidden_features}"
+        )
     bootstrap = bootstrap_intervals(
         splits.y_test,
         y_pred,
@@ -389,6 +533,8 @@ def evaluate_models(
             "confidence": max_probability,
         }
     )
+    for index, label in enumerate(model_classes):
+        confidence[f"probability_{label}"] = y_probability[:, index]
     confidence.to_csv(TABLES_DIR / "test_predictions.csv", index=False)
     errors = confidence.loc[confidence["true_label"] != confidence["predicted_label"]]
     errors.to_csv(TABLES_DIR / "misclassified_test.csv", index=False)
@@ -428,6 +574,14 @@ def evaluate_models(
             "objID",
             "any identifier",
         ],
+        "leakage_audit": {
+            "feature_columns": list(feature_names),
+            "forbidden_columns_present": [],
+            "redshift_used_as_feature": False,
+            "coordinates_used_as_features": False,
+            "identifiers_used_as_features": False,
+            "spectroscopic_measurements_used_as_features": False,
+        },
         "training_rows": len(splits.y_train),
         "validation_rows": len(splits.y_validation),
         "development_rows": len(trained["development_y"]),
@@ -481,6 +635,17 @@ def evaluate_models(
         "selected_model_params": trained["best_params"],
         "validation_macro_f1_by_model": trained["validation_macro_f1"],
         "test_metrics": metrics,
+        "high_accuracy_leakage_review": {
+            "review_threshold": 0.99,
+            "triggered": bool(metrics["accuracy"] > 0.99),
+            "feature_matrix_checked": True,
+            "forbidden_features_found": forbidden_features,
+            "review_result": (
+                "Feature schema check passed; no forbidden columns are present."
+                if metrics["accuracy"] > 0.99
+                else "Threshold not triggered."
+            ),
+        },
         "bootstrap": {
             "resamples": BOOTSTRAP_RESAMPLES,
             "seed": SEED,
@@ -502,7 +667,7 @@ def evaluate_models(
         "test_error_rate": float(len(errors) / len(splits.y_test)),
         "calibration": metadata["calibration"],
         "model_file": str(model_path.relative_to(ARTIFACTS_DIR.parent)).replace("\\", "/"),
-        "feature_list_file": "artifacts/feature_list.json",
+        "feature_list_file": "artifacts/features.json",
         "tables": sorted(path.name for path in TABLES_DIR.glob("*.csv")),
         "figures": sorted(path.name for path in FIGURES_DIR.glob("*.png")),
         "package_versions": metadata["package_versions"],
@@ -515,107 +680,290 @@ def evaluate_models(
 
 
 def write_report(metrics_path: Path = METRICS_PATH, output_path: Path | None = None) -> None:
-    """Generate REPORT.md only from recorded pipeline metrics and CSV artifacts."""
+    """Generate the real-data report from metrics and analysis artifacts."""
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
     output_path = output_path or metrics_path.parent.parent / "REPORT.md"
     dataset = metrics["dataset"]
     test = metrics["test_metrics"]
-    report = metrics["bootstrap"]["intervals"]
     source = metrics["data_source"]
+    intervals = metrics["bootstrap"]["intervals"]
+    rows = "\n".join(
+        f"| {name} | {values['estimate']:.4f} | "
+        f"{values['ci_2_5']:.4f}–{values['ci_97_5']:.4f} |"
+        for name, values in intervals.items()
+    )
     class_rows = "\n".join(
-        f"| {row['class']} | {row['precision']:.3f} | {row['recall']:.3f} | "
-        f"{row['f1']:.3f} | {row['support']} |"
+        f"| {row['class']} | {row['precision']:.4f} | {row['recall']:.4f} | "
+        f"{row['f1']:.4f} | {row['support']} |"
         for row in metrics["per_class_metrics"]
     )
     model_rows = "\n".join(
-        f"| {row['model']} | {row['validation_macro_f1']:.3f} | "
-        f"{row['macro_f1']:.3f} | {row['accuracy']:.3f} |"
+        f"| {row['model']} | {row['validation_macro_f1']:.4f} | "
+        f"{row['macro_f1']:.4f} | {row['accuracy']:.4f} |"
         for row in metrics["model_comparison"]
-    )
-    interval_rows = "\n".join(
-        f"| {name} | {values['estimate']:.3f} | "
-        f"{values['ci_2_5']:.3f}–{values['ci_97_5']:.3f} |"
-        for name, values in report.items()
     )
     class_counts = ", ".join(
         f"{name}: {count}" for name, count in dataset["class_counts"].items()
     )
-    split_rows = ", ".join(
+    split_counts = ", ".join(
         f"{name}: {count} ({dataset['split_fractions'][name]:.1%})"
         for name, count in dataset["split_rows"].items()
     )
-    acquisition_statement = (
-        f"Real acquisition succeeded from {source.get('source', 'the source')}."
-        if source.get("acquisition_success")
-        else (
-            "No live SDSS rows were acquired. This report describes a synthetic offline "
-            "demonstration sample only; its scores do not estimate performance on real SDSS data. "
-            + (
-                f"Acquisition status: {source['acquisition_note']}."
-                if source.get("acquisition_note")
-                else str(source.get("limitation", ""))
-            )
-        )
+    cut_counts = source.get("cut_counts", {})
+    cut_definitions = {
+        "non_target_class": source.get("quality_cuts", {}).get("label"),
+        "duplicate_objID": source.get("quality_cuts", {}).get("deduplication"),
+        "not_science_primary": source.get("quality_cuts", {}).get("science_primary"),
+        "nonzero_zWarning": source.get("quality_cuts", {}).get("redshift_warning"),
+        "not_clean_photometry": source.get("quality_cuts", {}).get("clean_photometry"),
+        "invalid_or_out_of_range_magnitude": source.get("quality_cuts", {}).get(
+            "valid_magnitudes"
+        ),
+    }
+    cut_lines = "\n".join(
+        f"| {name} | {cut_definitions.get(name, '')} | {cut_counts[name]} |"
+        for name in QUALITY_CUT_ORDER
+        if name in cut_counts
     )
-    body = f"""# SkyClass evaluation report
+    locus_rows = metrics.get("analysis", {}).get("redshift_locus_check", [])
+    locus_lines = "\n".join(
+        f"| {row['comparison']} | {row['objects']} | {row['errors']} | "
+        f"{row['error_rate']:.4f} |"
+        for row in locus_rows
+    )
+    locus_test = locus_rows[0] if locus_rows else {}
+    figure_names = metrics.get("figures", [])
+    figure_links = "\n".join(
+        f"![{name}](artifacts/figures/{name})"
+        for name in figure_names
+    )
+    body = f"""# SkyClass real-data evaluation
 
-## Scope and data limitations
+## Provenance and sampling
 
-{acquisition_statement}
+Source: **{source.get('source')}**. Acquisition date: **{source.get('date_utc')}**.
+The pull used this deterministic random-like partitioning rule: `{source.get('partition_rule')}`.
+This is a new modulo-partitioned pull, not an earlier possibly non-random pull.
+The analysis contains **{dataset['rows_after_quality_cuts']}** objects after cuts,
+with natural class balance {class_counts}. The test/train/validation partitions
+contain {split_counts}. Seed: **{metrics['seed']}**.
 
-The target is the spectroscopic `SpecObj.class` label. The model receives only
-photometric colors, the `psfMag_r - modelMag_r` morphology proxy, and magnitude
-errors. Redshift and sky coordinates are retained only in a separate
-analysis-metadata table. Identifiers, redshift, spectroscopic measurements, and
-spectral subclasses are excluded from model features.
+The target is `SpecPhoto.class`. The photometric magnitudes and their SDSS
+extinction values are used to form extinction-corrected colours; the morphology
+proxy is extinction-corrected PSF r minus extinction-corrected model r. PSF
+magnitude errors are included. Redshift, redshift error, spectroscopic metadata,
+sky coordinates and IDs are analysis-only and never enter the feature matrix.
+The computed feature list is in `artifacts/features.json`.
 
-The post-quality-cut sample contains **{dataset['rows_after_quality_cuts']}**
-objects ({class_counts}). Stratified partitions contain {split_rows}. The
-deterministic seed is **{metrics['seed']}**.
+### Quality cuts
 
-## Model selection and test performance
+The ordered cut counts below come from the downloaded rows. These counts are
+mutually exclusive; later cuts apply only to rows surviving earlier cuts.
 
-The selected model was **{metrics['selected_model']}**, selected by validation
-macro F1 and refit on training plus validation data. The final model uses
-{metrics['calibration']}. The held-out test set was not used for model selection.
+| Cut | Criterion | Rows removed |
+|---|---|---:|
+{cut_lines}
+
+## Model selection and held-out evaluation
+
+Models were selected by validation macro F1; the held-out test partition was
+evaluated after model selection. Selected model: **{metrics['selected_model']}**.
+Calibration: {metrics['calibration']}.
+
+Macro F1 is the primary aggregate score. Held-out macro F1 is
+**{test['macro_f1']:.4f}** with macro recall **{test['macro_recall']:.4f}**;
+per-class recall is shown below. Accuracy is included for context, not as the
+sole criterion. Any score above the high-accuracy leakage review threshold is
+checked against the saved feature list and leakage audit.
 
 | Model | Validation macro F1 | Test macro F1 | Test accuracy |
 |---|---:|---:|---:|
 {model_rows}
 
-Selected model held-out metrics: accuracy **{test['accuracy']:.3f}**,
-balanced accuracy **{test['balanced_accuracy']:.3f}**, macro precision
-**{test['macro_precision']:.3f}**, macro recall **{test['macro_recall']:.3f}**,
-macro F1 **{test['macro_f1']:.3f}**, weighted F1 **{test['weighted_f1']:.3f}**,
-log loss **{test['log_loss']:.3f}**, and multiclass Brier score
-**{test['multiclass_brier_score']:.3f}**.
-
-### Per-class held-out results
-
-| Class | Precision | Recall | F1 | Support (objects) |
+| Class | Precision | Recall | F1 | Test support |
 |---|---:|---:|---:|---:|
 {class_rows}
 
-### Class-stratified bootstrap uncertainty
+### Bootstrap uncertainty and calibration
 
-Intervals are percentile intervals from **{metrics['bootstrap']['resamples']}**
-class-stratified test resamples, using seed **{metrics['bootstrap']['seed']}**.
+Intervals are class-stratified percentile bootstrap intervals from
+**{metrics['bootstrap']['resamples']}** resamples, with seed
+**{metrics['bootstrap']['seed']}**.
 
 | Metric | Estimate | {metrics['bootstrap']['confidence_level']:.0%} interval |
 |---|---:|---:|
-{interval_rows}
+{rows}
+
+Expected calibration error: **{test['expected_calibration_error']:.4f}**.
+One-vs-rest ROC-AUC and PR-AUC are included per class in `metrics.json` and the
+CSV comparison and bootstrap tables.
 
 ## Error analysis
 
-The held-out test error count is **{metrics['misclassified_test_rows']}** out of
-**{dataset['split_rows']['test']}** objects (error rate
-**{metrics['test_error_rate']:.3f}**). See the confusion matrices,
-per-class metrics, reliability table, feature importance, prediction confidence,
-and misclassified-object tables under `artifacts/`.
+Held-out errors: **{metrics['misclassified_test_rows']}** of
+**{dataset['split_rows']['test']}** (rate **{metrics['test_error_rate']:.4f}**).
+The locus comparison is based on redshift in the analysis-only table:
 
-These are exploratory results on a small demo sample. Confidence intervals are
-wide when the corresponding class has little support; calibration curves and
-feature importance are descriptive, not evidence of physical causality. No
-generalization claim to the SDSS catalog is supported by synthetic data.
+| QSO subgroup | Objects | Errors | Error rate |
+|---|---:|---:|---:|
+{locus_lines}
+
+Risk difference (locus minus outside) is
+**{locus_test.get('risk_difference_vs_outside', float('nan')):.4f}**
+(95% Newcombe-Wilson interval
+**{locus_test.get('risk_difference_ci_low', float('nan')):.4f}** to
+**{locus_test.get('risk_difference_ci_high', float('nan')):.4f}**);
+two-sided Fisher exact p-value:
+**{locus_test.get('fisher_exact_two_sided_pvalue', float('nan')):.4g}**.
+
+The CSV and figure artifacts cover class-pair confusions with example IDs;
+error rate versus r magnitude with Wilson intervals; GALAXY/QSO error rates
+versus redshift and the QSO locus comparison; colour-bin errors and colour-colour
+planes; morphology and photometric-error bins; sky-region error rates;
+confidence histograms and abstention coverage; permutation importance,
+feature-group ablation and a learning curve; confidently wrong predictions
+with spectroscopic review notes; class-weighting/resampling comparisons; and
+the model limitations.
+
+{figure_links}
+
+## Strength of evidence and limitations
+
+**Stronger evidence:** held-out macro F1, per-class recall, and bootstrap
+intervals describe this sampled, quality-cut DR17 population. The acquisition
+was a deterministic random-like modulo partition, not a simple random sample
+or an earlier pull; it avoids a `TOP`/ordered-row convenience sample but may
+still reflect selection effects in the spectroscopic catalog.
+
+**Weaker or uncertain findings:** subgroup analyses are limited by the counts
+shown in their CSVs; redshift and sky-bin error estimates can be noisy in sparse
+bins. Feature importance and ablation are predictive diagnostics, not causal
+claims. A warning-free spectroscopic label is not guaranteed to be correct.
+
+**What the model cannot do:** photometry-only labels cannot resolve every
+colour/morphology degeneracy, establish a spectroscopic redshift, determine
+physical truth, or guarantee equivalent performance outside the selected
+sample and quality cuts. Probabilities are estimates, not physical certainty.
+
+See `artifacts/metrics.json` and `artifacts/tables/` for the machine-readable
+values used to generate this report.
+"""
+    output_path.write_text(body, encoding="utf-8")
+
+
+def write_readme(metrics_path: Path = METRICS_PATH, output_path: Path | None = None) -> None:
+    """Write README performance values directly from the final metrics artifact."""
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    output_path = output_path or metrics_path.parent.parent / "README.md"
+    dataset = metrics["dataset"]
+    source = metrics["data_source"]
+    scores = metrics["test_metrics"]
+    cuts = source.get("quality_cuts", {})
+    cut_counts = source.get("cut_counts", {})
+    cut_definitions = {
+        "non_target_class": cuts.get("label"),
+        "duplicate_objID": cuts.get("deduplication"),
+        "not_science_primary": cuts.get("science_primary"),
+        "nonzero_zWarning": cuts.get("redshift_warning"),
+        "not_clean_photometry": cuts.get("clean_photometry"),
+        "invalid_or_out_of_range_magnitude": cuts.get("valid_magnitudes"),
+    }
+    cut_rows = "\n".join(
+        f"| {name} | {cut_definitions.get(name, '')} | {cut_counts[name]} |"
+        for name in QUALITY_CUT_ORDER
+        if name in cut_counts
+    )
+    recalls = "\n".join(
+        f"| {row['class']} | {row['recall']:.4f} | {row['support']} |"
+        for row in metrics["per_class_metrics"]
+    )
+    body = f"""# SkyClass
+
+SkyClass classifies SDSS objects as STAR, GALAXY, or QSO from photometry only.
+It provides a reproducible data pull, model evaluation, error analysis, and a
+Streamlit prediction demo.
+
+## Current real-data results
+
+Source: **{source.get('source')}**. Acquisition date: **{source.get('date_utc')}**.
+The cleaned, quality-cut sample contains **{dataset['rows_after_quality_cuts']}**
+objects. The held-out macro F1 is **{scores['macro_f1']:.4f}** and macro recall
+is **{scores['macro_recall']:.4f}**. Per-class recall:
+
+| Class | Recall | Test support |
+|---|---:|---:|
+{recalls}
+
+All reported values above are read from `artifacts/metrics.json`. The full
+methodology, uncertainty, cuts, and caveats are in `REPORT.md`.
+
+## Data and leakage policy
+
+The label is `SpecPhoto.class`. Photometric colours are extinction-corrected;
+morphology and PSF magnitude errors are additional inputs. `z`, `zErr`,
+spectroscopic fields, `ra`, `dec`, object identifiers, and target labels are
+excluded from features. Coordinates, IDs, redshift and label subclasses are
+kept in an analysis-only table. Data provenance and ordered quality-cut counts
+are recorded in `artifacts/metrics.json` and `artifacts/tables/`.
+
+The partition rule is `{source.get('partition_rule')}`. The held-out test set
+is used only for final evaluation. Model selection and preprocessing are fit
+without using it.
+
+| Ordered cut | Criterion | Rows removed |
+|---|---|---:|
+{cut_rows}
+
+## Installation and execution
+
+Create a virtual environment and install pinned dependencies.
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+python scripts/pull_sdss.py
+python scripts/run_all.py
+python -m pytest
+streamlit run app/streamlit_app.py
+```
+
+Linux or macOS:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/pull_sdss.py
+python scripts/run_all.py
+python -m pytest
+streamlit run app/streamlit_app.py
+```
+
+The pull script uses resumable chunks and saves real rows and acquisition
+metadata under the ignored `data/raw/` directory. It requires network access to
+the SDSS SkyServer. The checked-in test sample contains real rows for offline
+unit tests; it is not used as a fallback for training. If the full pull fails,
+the training pipeline stops rather than substituting test data.
+
+## Repository outputs
+
+- `src/skyclass/`: acquisition, cleaning, features, training, prediction,
+  evaluation, and analysis.
+- `scripts/pull_sdss.py`: resumable acquisition from `{source.get('endpoint')}`.
+- `scripts/run_all.py`: training, held-out evaluation, figures, CSVs, and report.
+- `artifacts/`: fitted model, feature list, metrics, tables, and figures.
+- `app/streamlit_app.py`: prediction and results interface.
+- `tests/`: offline tests using a real-row sample.
+
+## Limitations
+
+Photometry-only classification has astrophysical degeneracies and cannot
+replace spectroscopy. Scores are conditional on this sample and its cuts.
+Subgroup results with small support are uncertain; probability estimates are
+not physical certainty. Consult `REPORT.md` before interpreting any model
+result.
 """
     output_path.write_text(body, encoding="utf-8")

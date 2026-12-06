@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.coverage
+htmlcov/
 
 # Virtual environments
 .venv/
@@ -10,6 +12,12 @@ venv/
 # Local configuration and secrets
 .env
 .streamlit/secrets.toml
+
+# Local SDSS downloads and resumable chunks; only the real offline test sample is tracked.
+data/raw/*
+!data/raw/sample_sdss_dr17.csv
+data/raw/chunks/
+
 
 # Editor and operating-system files
 .vscode/

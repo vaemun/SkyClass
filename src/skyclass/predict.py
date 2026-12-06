@@ -12,6 +12,7 @@ from skyclass.config import (
     FORBIDDEN_FEATURE_COLUMNS,
     MODEL_PATH,
     PHOTOMETRY_COLUMNS,
+    SAMPLE_DATA_PATH,
 )
 from skyclass.features import compute_features
 
@@ -57,6 +58,17 @@ def predict_observation(model_bundle: dict[str, Any], observation: dict[str, flo
     frame = pd.DataFrame([observation])
     result = predict_frame(model_bundle, frame).iloc[0].to_dict()
     return result
+
+
+def load_example_observation(path: Path = SAMPLE_DATA_PATH) -> dict[str, float]:
+    """Load one real photometry example for the UI and offline test."""
+    if not path.exists():
+        raise FileNotFoundError(f"Real example rows are unavailable: {path}")
+    sample = pd.read_csv(path)
+    if sample.empty:
+        raise ValueError(f"Real example sample is empty: {path}")
+    row = sample.loc[:, list(PHOTOMETRY_COLUMNS)].iloc[0]
+    return {name: float(value) for name, value in row.items()}
 
 
 def load_model(path: Path = MODEL_PATH) -> dict[str, Any]:
