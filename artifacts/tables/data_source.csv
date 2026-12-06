@@ -1,2 +1,2 @@
-source,acquisition_success,endpoint_available,endpoint_http_status,endpoint_message,limitation
-synthetic offline demonstration sample,False,,,,Live acquisition was not requested; results describe only synthetic demo data.
+source,date_utc,raw_rows,clean_rows,partition_rule,target_reached,schema_view
+SDSS DR17 SkyServer SpecPhoto,2026-12-06T07:37:13.580763+00:00,146992,104972,specObjID modulo 251; partition order shuffled with seed 42,True,SpecPhoto

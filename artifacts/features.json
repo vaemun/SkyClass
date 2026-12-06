@@ -5,6 +5,7 @@
   "i_z",
   "u_r",
   "g_i",
+  "r_mag",
   "psf_minus_model_r",
   "magerr_u",
   "magerr_g",

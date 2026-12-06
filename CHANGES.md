@@ -1,28 +1,59 @@
-# Project rebuild and audit notes
+# Change log and audit notes
 
-- Replaced the previous Gemini, LangChain, ChromaDB, dotenv, and retrieval
-  runtime with a standalone photometry-classification workflow.
-- Removed the legacy root Streamlit app, SQLite chat database module, vector
-  helpers, and their runtime assumptions.
-- Added a deterministic offline sample because the SkyServer endpoint did not
-  return a usable response during the acquisition check. The checked-in sample
-  is explicitly synthetic and must not be described as acquired SDSS data.
-- Added optional DR17 SkyServer acquisition using deterministic object-ID
-  modulo partitions rather than `TOP N` sampling. Real raw data and acquisition
-  metadata are cached only after a successful, schema-valid response.
-- Applied label normalization, SDSS clean/mode quality cuts when present,
-  object-ID deduplication, and basic magnitude-range validation. Magnitude
-  errors outside the positive domain become missing values for pipeline
-  imputation.
-- Kept the label `SpecObj.class` separate from the model feature matrix.
-  Redshift, coordinates, object IDs, spectroscopic measurements, and spectral
-  subclasses are not model inputs. Redshift and positions are retained only in
-  a separate keyed analysis table.
-- Added stratified data partitions, majority and logistic baselines, tuned
-  random-forest and histogram-gradient-boosting candidates, class weights,
-  sigmoid calibration, held-out metrics, class-stratified bootstrap intervals,
-  reliability analysis, and error-focused tables and figures.
-- Added a Streamlit demo that loads the saved artifact, accepts numeric
-  photometry, validates and caps CSV uploads, and does not retrain.
-- `README.md` contains no hand-entered performance or sample-size values.
-  `REPORT.md` is generated from `metrics.json` and saved result tables.
+## Repository audit
+
+- The previous main branch contained the Study Notes RAG application and its
+  SQLite, Gemini, LangChain, and ChromaDB dependencies. It was archived on
+  `archive/study-notes-rag` before those files were removed from the active
+  project.
+- `_old/` did not contain `raw_sdss_dr17.csv` or any earlier raw data
+  artifacts. No earlier dataset was used.
+- The previous report, model, figures, and metrics were derived from synthetic
+  rows. They were replaced by artifacts regenerated from live SDSS DR17
+  `SpecPhoto` rows.
+
+## Data acquisition and schema decisions
+
+- The live SQL endpoint was probed with `SELECT TOP 10 objID FROM PhotoObj`
+  using CSV output. A `SpecPhoto` schema query then verified the fields used
+  for labels, quality cuts, photometry, errors, extinction, target flags, and
+  analysis metadata.
+- In the verified `SpecPhoto` view, there is no field named `primTarget`.
+  The view provides `sciencePrimary` and survey-specific target flag fields;
+  those were recorded as metadata, not features.
+- `specObjID % 512` was rejected after live results showed that this modulus
+  returned a degenerate residue for the identifiers. The pull instead uses
+  shuffled residues of `specObjID modulo 251`, ordered by the fixed seed, and
+  saves each response as a resumable chunk.
+- The acquisition query returns raw partition rows and evaluates the standard
+  SDSS clean-photometry flag set. Label, primary-spectrum, redshift-warning,
+  clean-photometry, duplicate, and magnitude-range cuts are applied and
+  counted locally in a documented order.
+- Magnitudes are required to be finite and between the configured broad
+  photometric limits, with sentinel values excluded. Extinction-corrected PSF
+  colours are used. The morphology proxy subtracts the extinction-corrected
+  model r magnitude from the extinction-corrected PSF r magnitude.
+- The raw pull, chunk responses, and acquisition metadata remain local and are
+  ignored by Git. A small sample of real pulled rows is kept for offline tests
+  and the app example; the full pipeline does not fall back to that sample.
+
+## Model, analysis, and application
+
+- Features are derived only from PSF photometry, extinction values, PSF
+  magnitude errors, and the r-band PSF/model morphology difference. Redshift,
+  spectroscopic fields, coordinates, object IDs, and target labels are
+  excluded from model inputs and retained separately for analysis.
+- The pipeline uses stratified train/validation/test partitions, validation
+  model selection, class-weighting and resampling comparisons, probability
+  calibration, held-out metrics, and class-stratified bootstrap intervals.
+- Error analysis includes class-pair confusions, magnitude and redshift
+  subgroups, QSO stellar-locus checks, colour planes, morphology, photometric
+  error, sky regions, confidence-based abstention, permutation importance,
+  feature ablation, learning curves, label-review candidates, imbalance
+  strategies, and explicit limitations.
+- The Streamlit application loads the saved model, uses real photometry
+  examples, validates batch input, and reports source provenance and quality
+  cuts without retraining.
+- Synthetic data generation and all synthetic-derived evaluation outputs were
+  removed from the active pipeline. No synthetic results are used as fallback
+  metrics.

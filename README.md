@@ -1,84 +1,95 @@
 # SkyClass
 
-SkyClass is a reproducible educational classifier for labeling SDSS objects as
-STAR, GALAXY, or QSO from photometry only. It also produces uncertainty
-estimates and error-analysis artifacts, with a Streamlit demo.
+SkyClass classifies SDSS objects as STAR, GALAXY, or QSO from photometry only.
+It provides a reproducible data pull, model evaluation, error analysis, and a
+Streamlit prediction demo.
 
-## Data integrity
+## Current real-data results
 
-The checked-in dataset and evaluation are synthetic, offline demonstration
-data. They are not real SDSS observations, and their metrics must not be
-interpreted as performance on the SDSS catalog. Live acquisition is opt-in and
-uses the SDSS SkyServer SQL endpoint in deterministic `objID` modulo
-partitions. Raw and acquisition-metadata caches are written only after a
-successful real response; endpoint status and source limitations are recorded
-with each run.
+Source: **SDSS DR17 SkyServer SpecPhoto**. Acquisition date: **2026-12-06T07:37:13.580763+00:00**.
+The cleaned, quality-cut sample contains **104972**
+objects. The held-out macro F1 is **0.9293** and macro recall
+is **0.9272**. Per-class recall:
 
-The target is the spectroscopic `SpecObj.class` value. The model uses
-photometric color differences, an r-band PSF-minus-model magnitude proxy, and
-photometric magnitude errors. Redshift, coordinates, object identifiers,
-spectroscopic measurements, spectral subclasses, and other metadata never
-enter the feature matrix. Redshift and sky position are kept in a separate,
-identifier-keyed analysis table.
+| Class | Recall | Test support |
+|---|---:|---:|
+| STAR | 0.9101 | 3638 |
+| GALAXY | 0.9802 | 8750 |
+| QSO | 0.8913 | 3358 |
 
-## Run locally
+All reported values above are read from `artifacts/metrics.json`. The full
+methodology, uncertainty, cuts, and caveats are in `REPORT.md`.
 
-Install the exact dependency versions from `requirements.txt`, then run:
+## Data and leakage policy
+
+The label is `SpecPhoto.class`. Photometric colours are extinction-corrected;
+morphology and PSF magnitude errors are additional inputs. `z`, `zErr`,
+spectroscopic fields, `ra`, `dec`, object identifiers, and target labels are
+excluded from features. Coordinates, IDs, redshift and label subclasses are
+kept in an analysis-only table. Data provenance and ordered quality-cut counts
+are recorded in `artifacts/metrics.json` and `artifacts/tables/`.
+
+The partition rule is `specObjID modulo 251; partition order shuffled with seed 42`. The held-out test set
+is used only for final evaluation. Model selection and preprocessing are fit
+without using it.
+
+| Ordered cut | Criterion | Rows removed |
+|---|---|---:|
+| non_target_class | SpecPhoto.class in STAR, GALAXY, QSO | 0 |
+| duplicate_objID | unique objID | 0 |
+| not_science_primary | sciencePrimary == 1 | 0 |
+| nonzero_zWarning | zWarning == 0 | 11580 |
+| not_clean_photometry | (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 | 16442 |
+| invalid_or_out_of_range_magnitude | all PSF and model magnitudes are finite, not -9999, and between 10 and 25 | 13998 |
+
+## Installation and execution
+
+Create a virtual environment and install pinned dependencies.
+
+Windows PowerShell:
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python scripts/pull_sdss.py
 python scripts/run_all.py
-```
-
-On a clean clone, the default run uses the checked-in offline sample and
-deterministic seeds. If a valid real-data cache already exists, it is reused.
-To attempt live SDSS acquisition first and automatically fall back to the
-checked-in sample if unavailable:
-
-```powershell
-python scripts/run_all.py --acquire
-```
-
-Run the tests and launch the app:
-
-```powershell
 python -m pytest
 streamlit run app/streamlit_app.py
 ```
 
-The Streamlit app loads the saved model without retraining. It provides
-single-object numeric inputs, a validated photometry-only CSV upload, model
-performance, error analysis, and project limitations.
+Linux or macOS:
 
-## Project outputs
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/pull_sdss.py
+python scripts/run_all.py
+python -m pytest
+streamlit run app/streamlit_app.py
+```
 
-The complete pipeline writes the fitted model and metadata, feature list,
-metrics, CSV analysis tables, and labeled figures under `artifacts/`. It
-generates `REPORT.md` from `metrics.json` and the saved CSV results. Re-run the
-pipeline to regenerate these outputs from the configured data source.
+The pull script uses resumable chunks and saves real rows and acquisition
+metadata under the ignored `data/raw/` directory. It requires network access to
+the SDSS SkyServer. The checked-in test sample contains real rows for offline
+unit tests; it is not used as a fallback for training. If the full pull fails,
+the training pipeline stops rather than substituting test data.
 
-The SDSS acquisition utility can also be used from `skyclass.data`. Its status
-and data provenance are preserved in generated artifacts; no acquisition is
-claimed unless the service returned valid rows.
+## Repository outputs
 
-## Current offline-demo results
+- `src/skyclass/`: acquisition, cleaning, features, training, prediction,
+  evaluation, and analysis.
+- `scripts/pull_sdss.py`: resumable acquisition from `https://skyserver.sdss.org/dr17/SkyServerWS/SearchTools/SqlSearch`.
+- `scripts/run_all.py`: training, held-out evaluation, figures, CSVs, and report.
+- `artifacts/`: fitted model, feature list, metrics, tables, and figures.
+- `app/streamlit_app.py`: prediction and results interface.
+- `tests/`: offline tests using a real-row sample.
 
-These values describe the checked-in synthetic sample only and are not SDSS
-generalization results:
+## Limitations
 
-- Synthetic rows: 300
-- Held-out test rows: 45
-- Test accuracy: 0.9777777777777777
-- Test balanced accuracy: 0.9333333333333332
-- Test macro F1: 0.9561602418745275
-- Test weighted F1: 0.9767699672461576
-- STAR precision / recall / F1: 0.96 / 1.0 / 0.9795918367346939
-- GALAXY precision / recall / F1: 1.0 / 1.0 / 1.0
-- QSO precision / recall / F1: 1.0 / 0.8 / 0.8888888888888888
-
-The no-SDSS-acquisition limitation is stated in `metrics.json`, `REPORT.md`,
-and `artifacts/tables/data_source.csv`.
-
-## License
-
-This project is distributed under the MIT License. See `LICENSE`.
+Photometry-only classification has astrophysical degeneracies and cannot
+replace spectroscopy. Scores are conditional on this sample and its cuts.
+Subgroup results with small support are uncertain; probability estimates are
+not physical certainty. Consult `REPORT.md` before interpreting any model
+result.

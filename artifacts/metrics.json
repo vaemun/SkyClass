@@ -1,52 +1,181 @@
 {
   "analysis": {
     "analysis_metadata_table": "artifacts/tables/analysis_metadata.csv",
-    "confusion_pairs_table": "artifacts/tables/confusion_pairs.csv",
-    "redshift_error_table": "artifacts/tables/error_by_redshift.csv",
-    "redshift_role": "analysis only, keyed by objID"
+    "confused_pairs": 865,
+    "diagnostics": [
+      "confusion_pairs",
+      "error_by_r_magnitude",
+      "error_by_redshift_and_qso_locus",
+      "error_by_colour_and_colour_colour",
+      "error_by_morphology_and_photometric_error",
+      "error_by_sky_region",
+      "confidence_and_abstention",
+      "permutation_importance_and_ablation",
+      "learning_curve",
+      "most_confident_wrong_labels",
+      "class_imbalance_strategies",
+      "model_limitations"
+    ],
+    "most_confident_errors": 20,
+    "redshift_locus_check": [
+      {
+        "ci_high": 0.3560688203012993,
+        "ci_low": 0.2720103148001333,
+        "comparison": "QSO z 2.5-3.5",
+        "error_rate": 0.3125,
+        "errors": 145,
+        "fisher_exact_two_sided_pvalue": 4.03016182539967e-40,
+        "objects": 464,
+        "risk_difference_ci_high": 0.280990438665193,
+        "risk_difference_ci_low": 0.1947191337716958,
+        "risk_difference_vs_outside": 0.2364806496199032,
+        "z_max": 3.5,
+        "z_min": 2.5
+      },
+      {
+        "ci_high": 0.0862472337562295,
+        "ci_low": 0.0669155479652107,
+        "comparison": "QSO outside z 2.5-3.5",
+        "error_rate": 0.0760193503800967,
+        "errors": 220,
+        "fisher_exact_two_sided_pvalue": 4.03016182539967e-40,
+        "objects": 2894,
+        "risk_difference_ci_high": 0.280990438665193,
+        "risk_difference_ci_low": 0.1947191337716958,
+        "risk_difference_vs_outside": 0.2364806496199032,
+        "z_max": null,
+        "z_min": null
+      }
+    ],
+    "sample_profile_artifacts": {
+      "magnitude_figure": "sdss_magnitude_by_class.png",
+      "magnitude_table": "sdss_magnitude_distribution.csv",
+      "sky_figure": "sdss_sky_coverage.png",
+      "sky_table": "sdss_sky_coverage.csv"
+    }
   },
   "bootstrap": {
     "confidence_level": 0.95,
     "intervals": {
       "accuracy": {
-        "ci_2_5": 0.9333333333333333,
-        "ci_97_5": 1.0,
-        "estimate": 0.9777777777777777
+        "ci_2_5": 0.9417629874253779,
+        "ci_97_5": 0.9484964435412169,
+        "estimate": 0.9450654134383335
       },
       "balanced_accuracy": {
-        "ci_2_5": 0.7999999999999999,
-        "ci_97_5": 1.0,
-        "estimate": 0.9333333333333332
+        "ci_2_5": 0.9227104670430567,
+        "ci_97_5": 0.9321420550379093,
+        "estimate": 0.9272161224343455
+      },
+      "expected_calibration_error": {
+        "ci_2_5": 0.009287276304662825,
+        "ci_97_5": 0.015612232996002109,
+        "estimate": 0.012250055315993841
+      },
+      "galaxy_f1": {
+        "ci_2_5": 0.9730766671258911,
+        "ci_97_5": 0.9773154965005104,
+        "estimate": 0.9752686338052192
+      },
+      "galaxy_pr_auc": {
+        "ci_2_5": 0.9923622926938644,
+        "ci_97_5": 0.9947230499231885,
+        "estimate": 0.9935898816513874
+      },
+      "galaxy_precision": {
+        "ci_2_5": 0.9670224225647155,
+        "ci_97_5": 0.973588427600738,
+        "estimate": 0.970358637854961
+      },
+      "galaxy_recall": {
+        "ci_2_5": 0.9773714285714286,
+        "ci_97_5": 0.9828600000000001,
+        "estimate": 0.9802285714285714
+      },
+      "galaxy_roc_auc": {
+        "ci_2_5": 0.9920587286612759,
+        "ci_97_5": 0.9942866127583109,
+        "estimate": 0.9931769174222006
       },
       "log_loss": {
-        "ci_2_5": 0.15768451710151563,
-        "ci_97_5": 0.3354282351910404,
-        "estimate": 0.23042415748050446
+        "ci_2_5": 0.15471020241409364,
+        "ci_97_5": 0.17112834274729166,
+        "estimate": 0.16276796884125241
       },
       "macro_f1": {
-        "ci_2_5": 0.8375350140056023,
-        "ci_97_5": 1.0,
-        "estimate": 0.9561602418745275
+        "ci_2_5": 0.9250294006362291,
+        "ci_97_5": 0.9338727515310878,
+        "estimate": 0.9293181143081933
       },
       "macro_precision": {
-        "ci_2_5": 0.9629629629629629,
-        "ci_97_5": 1.0,
-        "estimate": 0.9866666666666667
+        "ci_2_5": 0.927008714852991,
+        "ci_97_5": 0.9359653384955808,
+        "estimate": 0.9315331471301329
       },
       "macro_recall": {
-        "ci_2_5": 0.7999999999999999,
-        "ci_97_5": 1.0,
-        "estimate": 0.9333333333333332
+        "ci_2_5": 0.9227104670430567,
+        "ci_97_5": 0.9321420550379093,
+        "estimate": 0.9272161224343455
       },
       "multiclass_brier_score": {
-        "ci_2_5": 0.047358045687017944,
-        "ci_97_5": 0.1720063010683837,
-        "estimate": 0.09797332357581476
+        "ci_2_5": 0.08022891145907193,
+        "ci_97_5": 0.08874231054706984,
+        "estimate": 0.0845727608930342
+      },
+      "qso_f1": {
+        "ci_2_5": 0.884026162728176,
+        "ci_97_5": 0.89913763078752,
+        "estimate": 0.8911716540122079
+      },
+      "qso_pr_auc": {
+        "ci_2_5": 0.9486785319100436,
+        "ci_97_5": 0.9590121363569792,
+        "estimate": 0.9537566838928764
+      },
+      "qso_precision": {
+        "ci_2_5": 0.8818265796837017,
+        "ci_97_5": 0.9008395032562057,
+        "estimate": 0.8910389997022924
+      },
+      "qso_recall": {
+        "ci_2_5": 0.8808740321620012,
+        "ci_97_5": 0.9029184038117928,
+        "estimate": 0.8913043478260869
+      },
+      "qso_roc_auc": {
+        "ci_2_5": 0.981591566090299,
+        "ci_97_5": 0.9861000087886931,
+        "estimate": 0.9839527983718035
+      },
+      "star_f1": {
+        "ci_2_5": 0.9153725381367555,
+        "ci_97_5": 0.9276615856753587,
+        "estimate": 0.9215140551071528
+      },
+      "star_pr_auc": {
+        "ci_2_5": 0.9735680940307915,
+        "ci_97_5": 0.9795771403467698,
+        "estimate": 0.9767068558663244
+      },
+      "star_precision": {
+        "ci_2_5": 0.9256034237333568,
+        "ci_97_5": 0.9408312797507913,
+        "estimate": 0.9332018038331454
+      },
+      "star_recall": {
+        "ci_2_5": 0.9007696536558548,
+        "ci_97_5": 0.919736118746564,
+        "estimate": 0.9101154480483782
+      },
+      "star_roc_auc": {
+        "ci_2_5": 0.9889273385780495,
+        "ci_97_5": 0.991881392781078,
+        "estimate": 0.9905029646140572
       },
       "weighted_f1": {
-        "ci_2_5": 0.9210084033613444,
-        "ci_97_5": 1.0,
-        "estimate": 0.9767699672461576
+        "ci_2_5": 0.9416305484385337,
+        "ci_97_5": 0.9483980950937847,
+        "estimate": 0.9449144603358621
       }
     },
     "method": "class-stratified percentile bootstrap",
@@ -55,121 +184,454 @@
   },
   "calibration": "sigmoid, stratified three-fold cross-validation on train+validation",
   "data_source": {
-    "acquisition_success": false,
-    "endpoint_probe": null,
-    "limitation": "Live acquisition was not requested; results describe only synthetic demo data.",
-    "source": "synthetic offline demonstration sample"
+    "acquisition_date_utc": "2026-12-06T07:37:13.580763+00:00",
+    "acquisition_success": true,
+    "chunks": {
+      "120": {
+        "file": "data/raw/chunks/specphoto_mod251_part120.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 120",
+        "rows": 18354,
+        "status": "resumed"
+      },
+      "124": {
+        "file": "data/raw/chunks/specphoto_mod251_part124.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 124",
+        "rows": 18385,
+        "status": "resumed"
+      },
+      "203": {
+        "file": "data/raw/chunks/specphoto_mod251_part203.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 203",
+        "rows": 18433,
+        "status": "resumed"
+      },
+      "222": {
+        "file": "data/raw/chunks/specphoto_mod251_part222.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 222",
+        "rows": 18484,
+        "status": "resumed"
+      },
+      "3": {
+        "file": "data/raw/chunks/specphoto_mod251_part003.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 3",
+        "rows": 18350,
+        "status": "resumed"
+      },
+      "51": {
+        "file": "data/raw/chunks/specphoto_mod251_part051.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 51",
+        "rows": 18345,
+        "status": "resumed"
+      },
+      "70": {
+        "file": "data/raw/chunks/specphoto_mod251_part070.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 70",
+        "rows": 18290,
+        "status": "resumed"
+      },
+      "84": {
+        "file": "data/raw/chunks/specphoto_mod251_part084.csv",
+        "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = 84",
+        "rows": 18351,
+        "status": "resumed"
+      }
+    },
+    "clean_rows": 104972,
+    "cut_counts": {
+      "duplicate_objID": 0,
+      "final_rows": 104972,
+      "input_rows": 146992,
+      "invalid_or_out_of_range_magnitude": 13998,
+      "non_target_class": 0,
+      "nonzero_zWarning": 11580,
+      "not_clean_photometry": 16442,
+      "not_science_primary": 0
+    },
+    "date_utc": "2026-12-06T07:37:13.580763+00:00",
+    "endpoint": "https://skyserver.sdss.org/dr17/SkyServerWS/SearchTools/SqlSearch",
+    "limitation": null,
+    "max_chunk_rows": 20000,
+    "partition_modulus": 251,
+    "partition_rule": "specObjID modulo 251; partition order shuffled with seed 42",
+    "quality_cuts": {
+      "clean_photometry": "(flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0",
+      "deduplication": "unique objID",
+      "label": "SpecPhoto.class in STAR, GALAXY, QSO",
+      "redshift_warning": "zWarning == 0",
+      "science_primary": "sciencePrimary == 1",
+      "valid_magnitudes": "all PSF and model magnitudes are finite, not -9999, and between 10 and 25"
+    },
+    "query": "SELECT [specObjID], [objID], [ra], [dec], [z], [zErr], [class], [subClass], [zWarning], [sciencePrimary], [legacy_target1], [legacy_target2], [segue1_target1], [segue1_target2], [segue2_target1], [segue2_target2], [boss_target1], [ancillary_target1], [ancillary_target2], [mode], [type], [flags], [psfMag_u], [psfMag_g], [psfMag_r], [psfMag_i], [psfMag_z], [psfMagErr_u], [psfMagErr_g], [psfMagErr_r], [psfMagErr_i], [psfMagErr_z], [modelMag_u], [modelMag_g], [modelMag_r], [modelMag_i], [modelMag_z], [modelMagErr_u], [modelMagErr_g], [modelMagErr_r], [modelMagErr_i], [modelMagErr_z], [extinction_u], [extinction_g], [extinction_r], [extinction_i], [extinction_z], CASE WHEN (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 THEN 1 ELSE 0 END AS clean_photometry FROM SpecPhoto WHERE specObjID % 251 = partition_number",
+    "query_schema_check": "SELECT TOP 1 * FROM SpecPhoto",
+    "raw_rows": 146992,
+    "request_timeout_seconds": 120,
+    "retry_attempts": 5,
+    "rows_before_deduplication": 146992,
+    "rows_per_chunk": {
+      "120": 18354,
+      "124": 18385,
+      "203": 18433,
+      "222": 18484,
+      "3": 18350,
+      "51": 18345,
+      "70": 18290,
+      "84": 18351
+    },
+    "schema_verification": {
+      "attempts": 1,
+      "http_status": 200,
+      "note": "SpecPhoto exposes sciencePrimary and survey-specific target flags, not a column named primTarget.",
+      "target_flag_columns_used": [
+        "legacy_target1",
+        "legacy_target2",
+        "segue1_target1",
+        "segue1_target2",
+        "segue2_target1",
+        "segue2_target2",
+        "boss_target1",
+        "ancillary_target1",
+        "ancillary_target2"
+      ],
+      "unavailable_requested_column": "primTarget",
+      "verified_columns": [
+        "ancillary_target1",
+        "ancillary_target2",
+        "boss_target1",
+        "class",
+        "dec",
+        "extinction_g",
+        "extinction_i",
+        "extinction_r",
+        "extinction_u",
+        "extinction_z",
+        "flags",
+        "legacy_target1",
+        "legacy_target2",
+        "mode",
+        "modelMagErr_g",
+        "modelMagErr_i",
+        "modelMagErr_r",
+        "modelMagErr_u",
+        "modelMagErr_z",
+        "modelMag_g",
+        "modelMag_i",
+        "modelMag_r",
+        "modelMag_u",
+        "modelMag_z",
+        "objID",
+        "psfMagErr_g",
+        "psfMagErr_i",
+        "psfMagErr_r",
+        "psfMagErr_u",
+        "psfMagErr_z",
+        "psfMag_g",
+        "psfMag_i",
+        "psfMag_r",
+        "psfMag_u",
+        "psfMag_z",
+        "ra",
+        "sciencePrimary",
+        "segue1_target1",
+        "segue1_target2",
+        "segue2_target1",
+        "segue2_target2",
+        "specObjID",
+        "subClass",
+        "type",
+        "z",
+        "zErr",
+        "zWarning"
+      ],
+      "view": "SpecPhoto"
+    },
+    "seed": 42,
+    "source": "SDSS DR17 SkyServer SpecPhoto",
+    "target_clean_rows": 100000,
+    "target_reached": true
   },
   "dataset": {
     "class_counts": {
-      "GALAXY": 105,
-      "QSO": 31,
-      "STAR": 164
+      "GALAXY": 58333,
+      "QSO": 22389,
+      "STAR": 24250
     },
     "class_distribution_table": "artifacts/tables/class_distribution.csv",
-    "rows_after_quality_cuts": 300,
+    "rows_after_quality_cuts": 104972,
     "split_fractions": {
-      "test": 0.15,
-      "train": 0.7,
-      "validation": 0.15
+      "test": 0.15000190526997675,
+      "train": 0.6999961894600465,
+      "validation": 0.15000190526997675
     },
     "split_rows": {
-      "test": 45,
-      "train": 210,
-      "validation": 45
+      "test": 15746,
+      "train": 73480,
+      "validation": 15746
     },
     "split_sizes_table": "artifacts/tables/split_sizes.csv"
   },
   "feature_importance_top": [
     {
       "feature": "psf_minus_model_r",
-      "mean_macro_f1_decrease": 0.39376660147323156,
-      "std_macro_f1_decrease": 0.044729610067027886
+      "mean_macro_f1_decrease": 0.3667616163963675,
+      "std_macro_f1_decrease": 0.0014754536226450957
     },
     {
       "feature": "u_g",
-      "mean_macro_f1_decrease": 0.12397171480472031,
-      "std_macro_f1_decrease": 0.054155130663791316
+      "mean_macro_f1_decrease": 0.06375712228404966,
+      "std_macro_f1_decrease": 0.0018330434469081454
     },
     {
-      "feature": "u_r",
-      "mean_macro_f1_decrease": 0.11463194166555508,
-      "std_macro_f1_decrease": 0.047975597698838475
+      "feature": "r_mag",
+      "mean_macro_f1_decrease": 0.05846335261088238,
+      "std_macro_f1_decrease": 0.0011188969282157574
     },
     {
-      "feature": "magerr_r",
-      "mean_macro_f1_decrease": 0.09849903288201153,
-      "std_macro_f1_decrease": 0.042380005543960875
+      "feature": "r_i",
+      "mean_macro_f1_decrease": 0.05393733729075001,
+      "std_macro_f1_decrease": 0.001265850676574825
     },
     {
-      "feature": "magerr_i",
-      "mean_macro_f1_decrease": 0.07214975845410625,
-      "std_macro_f1_decrease": 0.010294956889958243
+      "feature": "i_z",
+      "mean_macro_f1_decrease": 0.030192476472934437,
+      "std_macro_f1_decrease": 0.000773573815086289
     }
   ],
-  "feature_list_file": "artifacts/feature_list.json",
+  "feature_list_file": "artifacts/features.json",
   "figures": [
     "bootstrap_intervals.png",
     "class_distribution.png",
+    "color_color_errors.png",
+    "confidence_abstention.png",
     "confidence_by_error.png",
     "confusion_matrix.png",
+    "confusion_pairs.png",
+    "error_by_color.png",
+    "error_by_morphology.png",
+    "error_by_photometric_error.png",
+    "error_by_r_magnitude.png",
     "error_by_redshift.png",
+    "errors_by_sky_region.png",
+    "feature_ablation.png",
     "feature_importance.png",
-    "per_class_performance.png"
+    "imbalance_strategy.png",
+    "learning_curve.png",
+    "model_limitations.png",
+    "most_confident_wrong.png",
+    "per_class_performance.png",
+    "sdss_magnitude_by_class.png",
+    "sdss_sky_coverage.png"
   ],
-  "misclassified_test_rows": 1,
+  "high_accuracy_leakage_review": {
+    "feature_matrix_checked": true,
+    "forbidden_features_found": [],
+    "review_result": "Threshold not triggered.",
+    "review_threshold": 0.99,
+    "triggered": false
+  },
+  "misclassified_test_rows": 865,
   "model_comparison": [
     {
-      "accuracy": 0.9777777777777777,
-      "balanced_accuracy": 0.9333333333333332,
-      "log_loss": 0.23042415748050446,
-      "macro_f1": 0.9561602418745275,
-      "macro_precision": 0.9866666666666667,
-      "macro_recall": 0.9333333333333332,
-      "model": "logistic_baseline",
-      "multiclass_brier_score": 0.09797332357581476,
-      "selected": true,
-      "validation_macro_f1": 0.9194444444444444,
-      "weighted_f1": 0.9767699672461576
-    },
-    {
-      "accuracy": 0.9555555555555556,
-      "balanced_accuracy": 0.8666666666666667,
-      "log_loss": 0.17912540405022376,
-      "macro_f1": 0.9033333333333333,
-      "macro_precision": 0.9743589743589745,
-      "macro_recall": 0.8666666666666667,
-      "model": "random_forest",
-      "multiclass_brier_score": 0.09025888888888887,
-      "selected": false,
-      "validation_macro_f1": 0.8760683760683761,
-      "weighted_f1": 0.9508888888888889
-    },
-    {
-      "accuracy": 0.9777777777777777,
-      "balanced_accuracy": 0.9333333333333332,
-      "log_loss": 0.20407238546167852,
-      "macro_f1": 0.9561602418745275,
-      "macro_precision": 0.9866666666666667,
-      "macro_recall": 0.9333333333333332,
+      "accuracy": 0.9450654134383335,
+      "balanced_accuracy": 0.9272161224343455,
+      "expected_calibration_error": 0.012250055315993841,
+      "galaxy_f1": 0.9752686338052192,
+      "galaxy_pr_auc": 0.9935898816513874,
+      "galaxy_precision": 0.970358637854961,
+      "galaxy_recall": 0.9802285714285714,
+      "galaxy_roc_auc": 0.9931769174222006,
+      "log_loss": 0.16276796884125241,
+      "macro_f1": 0.9293181143081933,
+      "macro_precision": 0.9315331471301329,
+      "macro_recall": 0.9272161224343455,
       "model": "hist_gradient_boosting",
-      "multiclass_brier_score": 0.045843275922226985,
-      "selected": false,
-      "validation_macro_f1": 0.8375350140056023,
-      "weighted_f1": 0.9767699672461576
+      "multiclass_brier_score": 0.0845727608930342,
+      "qso_f1": 0.8911716540122079,
+      "qso_pr_auc": 0.9537566838928764,
+      "qso_precision": 0.8910389997022924,
+      "qso_recall": 0.8913043478260869,
+      "qso_roc_auc": 0.9839527983718035,
+      "selected": true,
+      "star_f1": 0.9215140551071528,
+      "star_pr_auc": 0.9767068558663244,
+      "star_precision": 0.9332018038331454,
+      "star_recall": 0.9101154480483782,
+      "star_roc_auc": 0.9905029646140572,
+      "validation_macro_f1": 0.9259993037716142,
+      "weighted_f1": 0.9449144603358621
     },
     {
-      "accuracy": 0.5333333333333333,
+      "accuracy": 0.9463990854820272,
+      "balanced_accuracy": 0.9287730848081691,
+      "expected_calibration_error": 0.00757696475435213,
+      "galaxy_f1": 0.9759590792838875,
+      "galaxy_pr_auc": 0.9944080229966433,
+      "galaxy_precision": 0.9707179197286603,
+      "galaxy_recall": 0.9812571428571428,
+      "galaxy_roc_auc": 0.993947218818917,
+      "log_loss": 0.15670528200694867,
+      "macro_f1": 0.9309942747160599,
+      "macro_precision": 0.9333824563815188,
+      "macro_recall": 0.9287730848081691,
+      "model": "hist_gradient_boosting_unweighted",
+      "multiclass_brier_score": 0.08260694759006022,
+      "qso_f1": 0.8937750705690091,
+      "qso_pr_auc": 0.9554359984532751,
+      "qso_precision": 0.8917877260598873,
+      "qso_recall": 0.8957712924359738,
+      "qso_roc_auc": 0.9847231552062046,
+      "selected": false,
+      "star_f1": 0.9232486742952832,
+      "star_pr_auc": 0.9775795651552251,
+      "star_precision": 0.937641723356009,
+      "star_recall": 0.9092908191313909,
+      "star_roc_auc": 0.9912333800632134,
+      "validation_macro_f1": 0.9250078317644049,
+      "weighted_f1": 0.9462541158256693
+    },
+    {
+      "accuracy": 0.9423345611583894,
+      "balanced_accuracy": 0.9260287872289625,
+      "expected_calibration_error": 0.015633136373145923,
+      "galaxy_f1": 0.9733675506130596,
+      "galaxy_pr_auc": 0.9939771850632987,
+      "galaxy_precision": 0.9714285714285714,
+      "galaxy_recall": 0.9753142857142857,
+      "galaxy_roc_auc": 0.9932816793269623,
+      "log_loss": 0.17039162696531218,
+      "macro_f1": 0.9265372776225517,
+      "macro_precision": 0.9276514738757302,
+      "macro_recall": 0.9260287872289626,
+      "model": "random_forest",
+      "multiclass_brier_score": 0.08872024509947819,
+      "qso_f1": 0.8905748468047855,
+      "qso_pr_auc": 0.9520719024637723,
+      "qso_precision": 0.8729977116704806,
+      "qso_recall": 0.9088743299583085,
+      "qso_roc_auc": 0.9842917976877468,
+      "selected": false,
+      "star_f1": 0.9156694354498099,
+      "star_pr_auc": 0.9749803916093657,
+      "star_precision": 0.9385281385281385,
+      "star_recall": 0.8938977460142936,
+      "star_roc_auc": 0.9898987498077138,
+      "validation_macro_f1": 0.9217597507126151,
+      "weighted_f1": 0.9423804019815285
+    },
+    {
+      "accuracy": 0.9429696430839578,
+      "balanced_accuracy": 0.9245593034851609,
+      "expected_calibration_error": 0.012018957026085063,
+      "galaxy_f1": 0.9736573180424662,
+      "galaxy_pr_auc": 0.9936200243045602,
+      "galaxy_precision": 0.9673962093862816,
+      "galaxy_recall": 0.98,
+      "galaxy_roc_auc": 0.9932374989790083,
+      "log_loss": 0.1690274137261249,
+      "macro_f1": 0.9270611508989365,
+      "macro_precision": 0.9300709974627731,
+      "macro_recall": 0.9245593034851609,
+      "model": "random_forest_unweighted",
+      "multiclass_brier_score": 0.08745310656773758,
+      "qso_f1": 0.8919994106379844,
+      "qso_pr_auc": 0.9537966905499208,
+      "qso_precision": 0.8827646544181977,
+      "qso_recall": 0.9014294222751638,
+      "qso_roc_auc": 0.9843419913178482,
+      "selected": false,
+      "star_f1": 0.9155267240163588,
+      "star_pr_auc": 0.9739361032434883,
+      "star_precision": 0.9400521285838401,
+      "star_recall": 0.8922484881803189,
+      "star_roc_auc": 0.989760868965094,
+      "validation_macro_f1": 0.9212405547880781,
+      "weighted_f1": 0.9428122555420707
+    },
+    {
+      "accuracy": 0.9436047250095262,
+      "balanced_accuracy": 0.9279835861354946,
+      "expected_calibration_error": 0.014203673029853077,
+      "galaxy_f1": 0.9744761034659967,
+      "galaxy_pr_auc": 0.9928471063528739,
+      "galaxy_precision": 0.973753280839895,
+      "galaxy_recall": 0.9752,
+      "galaxy_roc_auc": 0.9930950992403822,
+      "log_loss": 0.17268933642049986,
+      "macro_f1": 0.9279569206473867,
+      "macro_precision": 0.9285515109693833,
+      "macro_recall": 0.9279835861354945,
+      "model": "random_forest_oversampled",
+      "multiclass_brier_score": 0.08843141253940102,
+      "qso_f1": 0.8913803145020385,
+      "qso_pr_auc": 0.9510162824084292,
+      "qso_precision": 0.872079772079772,
+      "qso_recall": 0.9115544967242406,
+      "qso_roc_auc": 0.9835837982654543,
+      "selected": false,
+      "star_f1": 0.9180143439741246,
+      "star_pr_auc": 0.9740836765997262,
+      "star_precision": 0.9398214799884825,
+      "star_recall": 0.897196261682243,
+      "star_roc_auc": 0.9896739996073455,
+      "validation_macro_f1": 0.920184959049639,
+      "weighted_f1": 0.943709969821109
+    },
+    {
+      "accuracy": 0.7232948050298489,
+      "balanced_accuracy": 0.7374161866883094,
+      "expected_calibration_error": 0.048063835069946825,
+      "galaxy_f1": 0.7857005327000834,
+      "galaxy_pr_auc": 0.8934144199538794,
+      "galaxy_precision": 0.8960620699751135,
+      "galaxy_recall": 0.6995428571428571,
+      "galaxy_roc_auc": 0.8882864984072532,
+      "log_loss": 0.6915235158711067,
+      "macro_f1": 0.7067865490230586,
+      "macro_precision": 0.6969322692498391,
+      "macro_recall": 0.7374161866883094,
+      "model": "logistic_baseline",
+      "multiclass_brier_score": 0.39203462420253216,
+      "qso_f1": 0.7539756782039289,
+      "qso_pr_auc": 0.7264457835240729,
+      "qso_precision": 0.6838787878787879,
+      "qso_recall": 0.8400833829660512,
+      "qso_roc_auc": 0.919724255235186,
+      "selected": false,
+      "star_f1": 0.5806834361651637,
+      "star_pr_auc": 0.4968479425654935,
+      "star_precision": 0.5108559498956159,
+      "star_recall": 0.6726223199560198,
+      "star_roc_auc": 0.7909282146951943,
+      "validation_macro_f1": 0.7066978997761498,
+      "weighted_f1": 0.7315671490729956
+    },
+    {
+      "accuracy": 0.5556966848723486,
       "balanced_accuracy": 0.3333333333333333,
-      "log_loss": 16.820371581588002,
-      "macro_f1": 0.2318840579710145,
-      "macro_precision": 0.17777777777777778,
+      "expected_calibration_error": 0.4443033151276514,
+      "galaxy_f1": 0.7144023514043109,
+      "galaxy_pr_auc": 0.5556966848723486,
+      "galaxy_precision": 0.5556966848723486,
+      "galaxy_recall": 1.0,
+      "galaxy_roc_auc": 0.5,
+      "log_loss": 16.014314690096757,
+      "macro_f1": 0.23813411713477028,
+      "macro_precision": 0.18523222829078287,
       "macro_recall": 0.3333333333333333,
       "model": "majority_baseline",
-      "multiclass_brier_score": 0.9333333333333333,
+      "multiclass_brier_score": 0.888606630255303,
+      "qso_f1": 0.0,
+      "qso_pr_auc": 0.21326051060586815,
+      "qso_precision": 0.0,
+      "qso_recall": 0.0,
+      "qso_roc_auc": 0.5,
       "selected": false,
-      "validation_macro_f1": 0.2380952380952381,
-      "weighted_f1": 0.3710144927536232
+      "star_f1": 0.0,
+      "star_pr_auc": 0.2310428045217833,
+      "star_precision": 0.0,
+      "star_recall": 0.0,
+      "star_roc_auc": 0.5,
+      "validation_macro_f1": 0.23813411713477028,
+      "weighted_f1": 0.39699101834038614
     }
   ],
   "model_file": "artifacts/skyclass_model.joblib",
@@ -186,63 +648,98 @@
   "per_class_metrics": [
     {
       "class": "STAR",
-      "f1": 0.9795918367346939,
-      "precision": 0.96,
-      "recall": 1.0,
-      "support": 24
+      "f1": 0.9215140551071528,
+      "precision": 0.9332018038331454,
+      "recall": 0.9101154480483782,
+      "support": 3638
     },
     {
       "class": "GALAXY",
-      "f1": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "support": 16
+      "f1": 0.9752686338052192,
+      "precision": 0.970358637854961,
+      "recall": 0.9802285714285714,
+      "support": 8750
     },
     {
       "class": "QSO",
-      "f1": 0.8888888888888888,
-      "precision": 1.0,
-      "recall": 0.8,
-      "support": 5
+      "f1": 0.8911716540122079,
+      "precision": 0.8910389997022924,
+      "recall": 0.8913043478260869,
+      "support": 3358
     }
   ],
   "seed": 42,
-  "selected_model": "logistic_baseline",
+  "selected_model": "hist_gradient_boosting",
   "selected_model_params": {
-    "C": 1.0
+    "max_iter": 150,
+    "max_leaf_nodes": 31
   },
   "tables": [
     "analysis_metadata.csv",
     "bootstrap_confidence_intervals.csv",
     "class_distribution.csv",
+    "color_color_points.csv",
+    "confidence_abstention.csv",
     "confusion_matrix.csv",
     "confusion_matrix_normalized.csv",
     "confusion_pairs.csv",
     "data_source.csv",
+    "error_by_color.csv",
+    "error_by_morphology_and_photometric_error.csv",
+    "error_by_r_magnitude.csv",
     "error_by_redshift.csv",
+    "errors_by_sky_region.csv",
+    "feature_ablation.csv",
     "feature_importance.csv",
+    "imbalance_strategy.csv",
+    "learning_curve.csv",
     "misclassified_test.csv",
     "model_comparison.csv",
+    "model_limitations.csv",
+    "most_confident_wrong.csv",
     "per_class_metrics.csv",
+    "qso_stellar_locus_check.csv",
+    "quality_cut_counts.csv",
     "reliability.csv",
+    "sdss_magnitude_distribution.csv",
+    "sdss_sky_coverage.csv",
     "split_sizes.csv",
     "test_predictions.csv"
   ],
-  "test_error_rate": 0.022222222222222223,
+  "test_error_rate": 0.05493458656166646,
   "test_metrics": {
-    "accuracy": 0.9777777777777777,
-    "balanced_accuracy": 0.9333333333333332,
-    "log_loss": 0.23042415748050446,
-    "macro_f1": 0.9561602418745275,
-    "macro_precision": 0.9866666666666667,
-    "macro_recall": 0.9333333333333332,
-    "multiclass_brier_score": 0.09797332357581476,
-    "weighted_f1": 0.9767699672461576
+    "accuracy": 0.9450654134383335,
+    "balanced_accuracy": 0.9272161224343455,
+    "expected_calibration_error": 0.012250055315993841,
+    "galaxy_f1": 0.9752686338052192,
+    "galaxy_pr_auc": 0.9935898816513874,
+    "galaxy_precision": 0.970358637854961,
+    "galaxy_recall": 0.9802285714285714,
+    "galaxy_roc_auc": 0.9931769174222006,
+    "log_loss": 0.16276796884125241,
+    "macro_f1": 0.9293181143081933,
+    "macro_precision": 0.9315331471301329,
+    "macro_recall": 0.9272161224343455,
+    "multiclass_brier_score": 0.0845727608930342,
+    "qso_f1": 0.8911716540122079,
+    "qso_pr_auc": 0.9537566838928764,
+    "qso_precision": 0.8910389997022924,
+    "qso_recall": 0.8913043478260869,
+    "qso_roc_auc": 0.9839527983718035,
+    "star_f1": 0.9215140551071528,
+    "star_pr_auc": 0.9767068558663244,
+    "star_precision": 0.9332018038331454,
+    "star_recall": 0.9101154480483782,
+    "star_roc_auc": 0.9905029646140572,
+    "weighted_f1": 0.9449144603358621
   },
   "validation_macro_f1_by_model": {
-    "hist_gradient_boosting": 0.8375350140056023,
-    "logistic_baseline": 0.9194444444444444,
-    "majority_baseline": 0.2380952380952381,
-    "random_forest": 0.8760683760683761
+    "hist_gradient_boosting": 0.9259993037716142,
+    "hist_gradient_boosting_unweighted": 0.9250078317644049,
+    "logistic_baseline": 0.7066978997761498,
+    "majority_baseline": 0.23813411713477028,
+    "random_forest": 0.9217597507126151,
+    "random_forest_oversampled": 0.920184959049639,
+    "random_forest_unweighted": 0.9212405547880781
   }
 }

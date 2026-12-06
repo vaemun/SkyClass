@@ -1,0 +1,4 @@
+feature_group,features,validation_macro_f1,macro_f1_change_vs_colours_only
+colours_only,u_g;g_r;r_i;i_z;u_r;g_i,0.7066978997761498,0.0
+colours_plus_morphology,u_g;g_r;r_i;i_z;u_r;g_i;psf_minus_model_r,0.851021958123308,0.14432405834715822
+colours_morphology_and_errors,u_g;g_r;r_i;i_z;u_r;g_i;psf_minus_model_r;magerr_u;magerr_g;magerr_r;magerr_i;magerr_z;r_mag,0.866167731038021,0.1594698312618712

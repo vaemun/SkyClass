@@ -1,0 +1,6 @@
+limitation,description
+photometry_only,Photometric degeneracies can make STAR/GALAXY/QSO ambiguous.
+spectroscopic_reference,SpecPhoto.class is a spectroscopic label and may contain label uncertainty.
+selected_sample,"SciencePrimary, clean-flag and magnitude cuts limit catalog coverage."
+probabilities,"Calibrated probabilities are empirical confidence estimates, not physical certainty."
+generalization,Results apply only to the sampled DR17 population and stated cuts.

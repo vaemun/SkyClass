@@ -1,0 +1,21 @@
+objID,true_label,predicted_label,confidence,z,subClass,zWarning,label_review_note
+1237649742332690611,QSO,STAR,0.9997142947199028,5.687324,,0,zWarning is zero; label still requires external spectroscopic review
+1237663457776894548,STAR,QSO,0.9976204953884484,-0.0002106847,M5III (221615),0,zWarning is zero; label still requires external spectroscopic review
+1237657595156431213,STAR,GALAXY,0.9973550565529156,-0.0001255513,M4.5:III (123657),0,zWarning is zero; label still requires external spectroscopic review
+1237663543680173192,QSO,GALAXY,0.9970139863046392,0.6132219,BROADLINE,0,zWarning is zero; label still requires external spectroscopic review
+1237663917342393045,QSO,GALAXY,0.9970099199192788,1.867804,,0,zWarning is zero; label still requires external spectroscopic review
+1237661085349314883,GALAXY,QSO,0.9964229691803762,0.450593,STARBURST,0,zWarning is zero; label still requires external spectroscopic review
+1237663457776763934,GALAXY,STAR,0.9962471793787048,0.1724319,,0,zWarning is zero; label still requires external spectroscopic review
+1237655129838585018,QSO,GALAXY,0.9957412243429064,0.639331,,0,zWarning is zero; label still requires external spectroscopic review
+1237679324469395650,STAR,QSO,0.99571521087805,-0.0004622046,F3/F5V (30743),0,zWarning is zero; label still requires external spectroscopic review
+1237671264423772541,STAR,GALAXY,0.9955162011827507,0.003181268,F9,0,zWarning is zero; label still requires external spectroscopic review
+1237661434855358642,QSO,STAR,0.995491237218484,2.723068,BROADLINE,0,zWarning is zero; label still requires external spectroscopic review
+1237651067892334780,QSO,GALAXY,0.9946172982580888,0.06629963,AGN BROADLINE,0,zWarning is zero; label still requires external spectroscopic review
+1237662196152075149,QSO,GALAXY,0.9940408065806544,0.9308654,,0,zWarning is zero; label still requires external spectroscopic review
+1237666408459207860,QSO,GALAXY,0.9934603548925066,7.008914,,0,zWarning is zero; label still requires external spectroscopic review
+1237680309620638669,STAR,GALAXY,0.9934174819544108,-5.428004e-05,M5III (221615),0,zWarning is zero; label still requires external spectroscopic review
+1237663784746942476,STAR,QSO,0.9927378135979016,-0.0004337496,CV,0,zWarning is zero; label still requires external spectroscopic review
+1237668314847052020,QSO,STAR,0.9922016405211934,5.454725,,0,zWarning is zero; label still requires external spectroscopic review
+1237654653103898938,GALAXY,QSO,0.9905756235885936,0.8271344,,0,zWarning is zero; label still requires external spectroscopic review
+1237651539778470498,STAR,GALAXY,0.9905045900643452,-0.0004109304,M3III (44478),0,zWarning is zero; label still requires external spectroscopic review
+1237657770703323843,QSO,GALAXY,0.9904042053800778,6.692589,,0,zWarning is zero; label still requires external spectroscopic review

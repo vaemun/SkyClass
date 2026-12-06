@@ -1,0 +1,9 @@
+cut,rows_removed_or_remaining
+non_target_class,0
+duplicate_objID,0
+not_science_primary,0
+nonzero_zWarning,11580
+not_clean_photometry,16442
+invalid_or_out_of_range_magnitude,13998
+input_rows,146992
+final_rows,104972
