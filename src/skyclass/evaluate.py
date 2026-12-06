@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+import warnings
 
 import matplotlib
 
@@ -34,13 +36,15 @@ from skyclass.config import (
     METRICS_PATH,
     QUALITY_CUT_ORDER,
     SEED,
+    SEED_SENSITIVITY_SEEDS,
     TABLES_DIR,
 )
 from skyclass.features import FEATURE_NAMES
-from skyclass.train import DataSplits
+from skyclass.train import COLOR_FEATURES, DataSplits, fit_models, make_splits
 
 BOOTSTRAP_RESAMPLES = 1000
 RELIABILITY_BINS = 10
+SEED_CACHE_SCHEMA = 1
 
 
 def calculate_metrics(
@@ -104,6 +108,152 @@ def calculate_metrics(
                 ece += float(mask.mean()) * abs(float(confidence[mask].mean()) - float(correct[mask].mean()))
         metrics["expected_calibration_error"] = float(ece)
     return metrics
+
+
+def evaluate_seed_runs(
+    frame: pd.DataFrame,
+    seeds: tuple[int, ...] = SEED_SENSITIVITY_SEEDS,
+    progress_callback: Callable[[int, int, int, dict[str, Any]], None] | None = None,
+    *,
+    cache_dir: Path | None = None,
+    cache_identity: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], DataSplits, dict[str, Any]]:
+    """Repeat split, model selection/training, and test evaluation for each seed."""
+    if len(seeds) < 2 or len(set(seeds)) != len(seeds) or SEED not in seeds:
+        raise ValueError("Seed runs must be unique, include the primary seed, and contain at least two seeds")
+    if (cache_dir is None) != (cache_identity is None):
+        raise ValueError("Seed caching requires both a cache directory and cache identity")
+
+    if cache_dir is not None:
+        from joblib import dump, load
+
+        cache_dir.mkdir(parents=True, exist_ok=True)
+
+    runs = []
+    primary_splits = None
+    primary_trained = None
+    metric_names = ("macro_f1", *(f"{label.lower()}_recall" for label in CLASS_ORDER))
+    for seed in seeds:
+        cache_hit = False
+        run_record = None
+        splits = None
+        trained = None
+        if cache_dir is not None:
+            cache_path = cache_dir / f"seed_{seed}.json"
+            state_path = cache_dir / f"seed_{seed}.joblib"
+            if cache_path.is_file() and (seed != SEED or state_path.is_file()):
+                try:
+                    cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError) as error:
+                    warnings.warn(
+                        f"Ignoring unreadable seed cache {cache_path}: {error}",
+                        RuntimeWarning,
+                    )
+                else:
+                    if (
+                        isinstance(cached, dict)
+                        and cached.get("cache_schema") == SEED_CACHE_SCHEMA
+                        and cached.get("seed") == seed
+                        and all(cached.get(key) == value for key, value in cache_identity.items())
+                    ):
+                        candidate = cached.get("run")
+                        required = {
+                            "seed",
+                            "selected_model",
+                            "macro_f1",
+                            "star_recall",
+                            "galaxy_recall",
+                            "qso_recall",
+                        }
+                        if (
+                            isinstance(candidate, dict)
+                            and required.issubset(candidate)
+                            and candidate["seed"] == seed
+                        ):
+                            run_record = candidate
+                            cache_hit = True
+                            if seed == SEED:
+                                state = load(state_path)
+                                splits = state["splits"]
+                                trained = state["trained"]
+
+        if not cache_hit:
+            splits = make_splits(frame, seed=seed)
+            trained = fit_models(splits, seed=seed)
+            predictions = trained["best_model"].predict(splits.X_test)
+            macro_f1 = f1_score(
+                splits.y_test,
+                predictions,
+                labels=CLASS_ORDER,
+                average="macro",
+                zero_division=0,
+            )
+            recalls = recall_score(
+                splits.y_test,
+                predictions,
+                labels=CLASS_ORDER,
+                average=None,
+                zero_division=0,
+            )
+            values = {
+                "macro_f1": float(macro_f1),
+                **{
+                    f"{label.lower()}_recall": float(value)
+                    for label, value in zip(CLASS_ORDER, recalls)
+                },
+            }
+            run_record = {
+                "seed": int(seed),
+                "selected_model": trained["best_model_name"],
+                **values,
+            }
+            if cache_dir is not None:
+                if seed == SEED:
+                    state_path = cache_dir / f"seed_{seed}.joblib"
+                    state_temporary = cache_dir / f"seed_{seed}.joblib.tmp"
+                    dump({"splits": splits, "trained": trained}, state_temporary)
+                    os.replace(state_temporary, state_path)
+                cache_payload = {
+                    "cache_schema": SEED_CACHE_SCHEMA,
+                    "seed": int(seed),
+                    **cache_identity,
+                    "run": run_record,
+                }
+                cache_temporary = cache_dir / f"seed_{seed}.json.tmp"
+                cache_temporary.write_text(
+                    json.dumps(cache_payload, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+                os.replace(cache_temporary, cache_dir / f"seed_{seed}.json")
+
+        runs.append(run_record)
+        if progress_callback is not None:
+            progress_callback(seed, len(runs), len(seeds), {**run_record, "cached": cache_hit})
+        if seed == SEED:
+            primary_splits = splits
+            primary_trained = trained
+
+    if primary_splits is None or primary_trained is None:
+        raise AssertionError("The primary seed run did not produce a reusable trained model")
+
+    summary = {
+        "seeds": [int(seed) for seed in seeds],
+        "run_count": len(runs),
+        "standard_deviation": "sample standard deviation (ddof=1)",
+        "runs": runs,
+        "summary": {
+            name: {
+                "mean": float(np.mean([run[name] for run in runs])),
+                "std": float(np.std([run[name] for run in runs], ddof=1)),
+            }
+            for name in metric_names
+        },
+        "interpretation": (
+            "Across-seed variation reflects the specified split, model-selection, "
+            "training, calibration, and test-evaluation runs; it is not a confidence interval."
+        ),
+    }
+    return summary, primary_splits, primary_trained
 
 
 def bootstrap_intervals(
@@ -557,6 +707,13 @@ def evaluate_models(
 
     import importlib.metadata
 
+    training_color_ranges = {
+        feature: {
+            "min": float(splits.X_train[feature].min()),
+            "max": float(splits.X_train[feature].max()),
+        }
+        for feature in COLOR_FEATURES
+    }
     metadata = {
         "seed": SEED,
         "model_name": winner_name,
@@ -583,6 +740,7 @@ def evaluate_models(
             "spectroscopic_measurements_used_as_features": False,
         },
         "training_rows": len(splits.y_train),
+        "training_color_ranges": training_color_ranges,
         "validation_rows": len(splits.y_validation),
         "development_rows": len(trained["development_y"]),
         "model_selection_validation_macro_f1": trained["validation_macro_f1"],
@@ -631,6 +789,7 @@ def evaluate_models(
             "split_sizes_table": "artifacts/tables/split_sizes.csv",
         },
         "data_source": data_source,
+        "training_color_ranges": training_color_ranges,
         "selected_model": winner_name,
         "selected_model_params": trained["best_params"],
         "validation_macro_f1_by_model": trained["validation_macro_f1"],
@@ -710,6 +869,13 @@ def write_report(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         for name, count in dataset["split_rows"].items()
     )
     cut_counts = source.get("cut_counts", {})
+    pulled_rows = int(cut_counts["input_rows"])
+    zwarning_and_clean_removed = int(
+        cut_counts["nonzero_zWarning"] + cut_counts["not_clean_photometry"]
+    )
+    all_quality_cuts_removed = sum(
+        int(cut_counts[name]) for name in QUALITY_CUT_ORDER
+    )
     cut_definitions = {
         "non_target_class": source.get("quality_cuts", {}).get("label"),
         "duplicate_objID": source.get("quality_cuts", {}).get("deduplication"),
@@ -732,6 +898,38 @@ def write_report(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         for row in locus_rows
     )
     locus_test = locus_rows[0] if locus_rows else {}
+    locus_outside = locus_rows[1] if len(locus_rows) > 1 else {}
+    seed_sensitivity = metrics["seed_sensitivity"]
+    seed_numbers = ", ".join(str(seed) for seed in seed_sensitivity["seeds"])
+    seed_metric_labels = (
+        ("Macro F1", "macro_f1"),
+        ("STAR recall", "star_recall"),
+        ("GALAXY recall", "galaxy_recall"),
+        ("QSO recall", "qso_recall"),
+    )
+    seed_rows = "\n".join(
+        f"| {label} | {seed_sensitivity['summary'][key]['mean']:.4f} | "
+        f"{seed_sensitivity['summary'][key]['std']:.4f} |"
+        for label, key in seed_metric_labels
+    )
+    ablation_rows = metrics.get("analysis", {}).get("feature_ablation", [])
+    ablation_by_group = {row["feature_group"]: row for row in ablation_rows}
+    colours_only = ablation_by_group["colours_only"]
+    colours_with_morphology = ablation_by_group["colours_plus_morphology"]
+    ablation_delta = {
+        key: colours_with_morphology[key] - colours_only[key]
+        for key in ("validation_macro_f1", "star_recall", "galaxy_recall", "qso_recall")
+    }
+    ablation_table = "\n".join(
+        f"| {label} | {colours_only[key]:.4f} | "
+        f"{colours_with_morphology[key]:.4f} | {ablation_delta[key]:+.4f} |"
+        for label, key in (
+            ("Validation macro F1", "validation_macro_f1"),
+            ("STAR recall", "star_recall"),
+            ("GALAXY recall", "galaxy_recall"),
+            ("QSO recall", "qso_recall"),
+        )
+    )
     figure_names = metrics.get("figures", [])
     figure_links = "\n".join(
         f"![{name}](artifacts/figures/{name})"
@@ -764,6 +962,17 @@ mutually exclusive; later cuts apply only to rows surviving earlier cuts.
 |---|---|---:|
 {cut_lines}
 
+## Selection effects and scope
+
+Labels come from SDSS spectroscopy. SDSS spectroscopic targets are selected
+in part using colour-based criteria. The `zWarning = 0` and clean-photometry
+cuts together removed **{zwarning_and_clean_removed}** of **{pulled_rows}**
+pulled rows (**{zwarning_and_clean_removed / pulled_rows:.1%}**); all quality
+cuts removed **{all_quality_cuts_removed}** rows
+(**{all_quality_cuts_removed / pulled_rows:.1%}**). Results therefore apply
+to well-measured, spectroscopically targeted objects and may not transfer to
+arbitrary photometric objects.
+
 ## Model selection and held-out evaluation
 
 Models were selected by validation macro F1; the held-out test partition was
@@ -794,6 +1003,20 @@ Intervals are class-stratified percentile bootstrap intervals from
 |---|---:|---:|
 {rows}
 
+These class-stratified bootstrap intervals resample the fixed seed-{metrics['seed']}
+test predictions. They quantify test-sample resampling uncertainty conditional
+on that split and trained model; they do not measure split/training-seed
+variation or selection effects.
+
+Seed sensitivity across seeds **{seed_numbers}** repeats splitting, model
+selection, training, calibration, and test evaluation. The entries below are
+the mean and sample standard deviation across those runs; this spread is not
+a confidence interval and does not establish performance on untargeted objects.
+
+| Metric | Mean across seeds | Sample standard deviation |
+|---|---:|---:|
+{seed_rows}
+
 Expected calibration error: **{test['expected_calibration_error']:.4f}**.
 One-vs-rest ROC-AUC and PR-AUC are included per class in `metrics.json` and the
 CSV comparison and bootstrap tables.
@@ -802,19 +1025,19 @@ CSV comparison and bootstrap tables.
 
 Held-out errors: **{metrics['misclassified_test_rows']}** of
 **{dataset['split_rows']['test']}** (rate **{metrics['test_error_rate']:.4f}**).
-The locus comparison is based on redshift in the analysis-only table:
+The QSO error rate at z={locus_test['z_min']:.1f}–{locus_test['z_max']:.1f} was
+**{locus_test['error_rate']:.1%}** ({locus_test['errors']}/{locus_test['objects']});
+outside that interval it was **{locus_outside['error_rate']:.1%}**
+({locus_outside['errors']}/{locus_outside['objects']}). The risk difference
+was **{locus_test['risk_difference_vs_outside']:.3f}**
+({metrics['bootstrap']['confidence_level']:.0%} Newcombe-Wilson interval
+**{locus_test['risk_difference_ci_low']:.3f}** to
+**{locus_test['risk_difference_ci_high']:.3f}**); two-sided Fisher exact
+p-value: **{locus_test['fisher_exact_two_sided_pvalue']:.3g}**.
 
 | QSO subgroup | Objects | Errors | Error rate |
 |---|---:|---:|---:|
 {locus_lines}
-
-Risk difference (locus minus outside) is
-**{locus_test.get('risk_difference_vs_outside', float('nan')):.4f}**
-(95% Newcombe-Wilson interval
-**{locus_test.get('risk_difference_ci_low', float('nan')):.4f}** to
-**{locus_test.get('risk_difference_ci_high', float('nan')):.4f}**);
-two-sided Fisher exact p-value:
-**{locus_test.get('fisher_exact_two_sided_pvalue', float('nan')):.4g}**.
 
 The CSV and figure artifacts cover class-pair confusions with example IDs;
 error rate versus r magnitude with Wilson intervals; GALAXY/QSO error rates
@@ -824,6 +1047,19 @@ confidence histograms and abstention coverage; permutation importance,
 feature-group ablation and a learning curve; confidently wrong predictions
 with spectroscopic review notes; class-weighting/resampling comparisons; and
 the model limitations.
+
+### Morphology feature ablation
+
+The following seed-{metrics['seed']} validation ablation compares colour
+features without and with `psf_minus_model_r`:
+
+| Metric | Colours only | Colours plus morphology | Change |
+|---|---:|---:|---:|
+{ablation_table}
+
+In particular, the STAR and QSO recall changes show how this morphology proxy
+shifts errors between those classes. This is a validation-set diagnostic, not
+a causal estimate. The SDSS `type` column is not used as a feature.
 
 {figure_links}
 
@@ -935,7 +1171,8 @@ is **{scores['macro_recall']:.4f}**. Per-class recall:
   outside that range. The risk difference was
   {qso_locus['risk_difference_vs_outside']:.3f} ({confidence_level:.0%} interval
   {qso_locus['risk_difference_ci_low']:.3f} to
-  {qso_locus['risk_difference_ci_high']:.3f}).
+  {qso_locus['risk_difference_ci_high']:.3f}); two-sided Fisher exact p-value:
+  {qso_locus['fisher_exact_two_sided_pvalue']:.3g}.
 - The weakest class pair by combined off-diagonal errors was **{weakest_pair}**
   ({int(pair_totals.loc[weakest_pair])} total; {weakest_pair_details}).
 - In the logistic-regression ablation, adding the morphology proxy to colours
@@ -1010,7 +1247,10 @@ substituting test data.
 - `src/skyclass/`: acquisition, cleaning, features, training, prediction,
   evaluation, and analysis.
 - `scripts/pull_sdss.py`: resumable acquisition from `{source.get('endpoint')}`.
-- `scripts/run_all.py`: training, held-out evaluation, figures, CSVs, and report.
+- `scripts/run_all.py`: resumable per-seed training, held-out evaluation, figures,
+  CSVs, and report. Seed caches in `artifacts_tmp/seeds/` are reused only when
+  their data, configuration, and source-code fingerprints match; final outputs
+  are published only after the complete build succeeds.
 - `artifacts/`: fitted model, feature list, metrics, tables, and figures.
 - `app/streamlit_app.py`: prediction and results interface.
 - `tests/`: offline tests using a real-row sample.

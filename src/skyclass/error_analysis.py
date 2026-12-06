@@ -11,12 +11,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.stats import fisher_exact
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import f1_score
+from sklearn.metrics import f1_score, recall_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from scipy.stats import fisher_exact
 
 from skyclass.config import (
     ANALYSIS_COLUMNS,
@@ -548,11 +548,19 @@ def run_error_analyses(
             ),
         )
         estimator.fit(development_x[columns], development_y)
+        prediction = estimator.predict(validation_x[columns])
         score = f1_score(
             splits.y_validation,
-            estimator.predict(validation_x[columns]),
+            prediction,
             labels=CLASS_ORDER,
             average="macro",
+            zero_division=0,
+        )
+        recalls = recall_score(
+            splits.y_validation,
+            prediction,
+            labels=CLASS_ORDER,
+            average=None,
             zero_division=0,
         )
         ablation_rows.append(
@@ -560,6 +568,10 @@ def run_error_analyses(
                 "feature_group": name,
                 "features": ";".join(columns),
                 "validation_macro_f1": float(score),
+                **{
+                    f"{label.lower()}_recall": float(value)
+                    for label, value in zip(CLASS_ORDER, recalls)
+                },
             }
         )
     ablation = pd.DataFrame(ablation_rows)
@@ -728,6 +740,9 @@ def run_error_analyses(
     return {
         "confused_pairs": int((predictions["true_label"] != predictions["predicted_label"]).sum()),
         "redshift_locus_check": pd.read_csv(TABLES_DIR / "qso_stellar_locus_check.csv").to_dict(orient="records"),
+        "feature_ablation": pd.read_csv(TABLES_DIR / "feature_ablation.csv").to_dict(
+            orient="records"
+        ),
         "most_confident_errors": int(len(wrong)),
         "diagnostics": [
             "confusion_pairs",

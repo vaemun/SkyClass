@@ -7,13 +7,19 @@ import pandas as pd
 import pytest
 from joblib import dump, load
 
-from skyclass.config import CLASS_ORDER, PHOTOMETRY_COLUMNS, SEED
-from skyclass.evaluate import bootstrap_intervals
+from skyclass.config import (
+    CLASS_ORDER,
+    PHOTOMETRY_COLUMNS,
+    SEED,
+    SEED_SENSITIVITY_SEEDS,
+)
+from skyclass.evaluate import bootstrap_intervals, evaluate_seed_runs
 from skyclass.features import FEATURE_NAMES, compute_features
 from skyclass.predict import (
     load_example_observation,
     predict_frame,
     predict_observation,
+    prediction_reliability_warnings,
     validate_photometry_input,
 )
 from skyclass.train import make_splits
@@ -21,6 +27,11 @@ from scripts.pull_sdss import (
     parse_skyserver_csv,
     pull as pull_sdss,
 )
+
+
+class _CachedSeedTestModel:
+    def predict(self, frame: pd.DataFrame) -> np.ndarray:
+        return np.full(len(frame), "STAR")
 
 
 def test_feature_values_use_photometry_only(sample_frame: pd.DataFrame) -> None:
@@ -108,6 +119,78 @@ def test_stratified_bootstrap_is_reproducible(trained_sample) -> None:
     )
 
 
+def test_seed_loop_returns_five_results(sample_frame: pd.DataFrame) -> None:
+    summary, primary_splits, primary_trained = evaluate_seed_runs(sample_frame)
+
+    assert summary["seeds"] == list(SEED_SENSITIVITY_SEEDS)
+    assert summary["run_count"] == 5
+    assert len(summary["runs"]) == 5
+    assert primary_trained["seed"] == SEED
+    assert len(primary_splits.y_test) == 45
+    assert all("macro_f1" in run and "qso_recall" in run for run in summary["runs"])
+
+
+def test_seed_cache_reuses_matching_entries_and_invalidates_changed_config(
+    sample_frame: pd.DataFrame,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    import skyclass.evaluate as evaluation
+
+    fit_seeds = []
+    split_seeds = []
+    original_make_splits = evaluation.make_splits
+
+    def counted_make_splits(frame: pd.DataFrame, *, seed: int):
+        split_seeds.append(seed)
+        return original_make_splits(frame, seed=seed)
+
+    def fake_fit_models(_splits, *, seed: int):
+        fit_seeds.append(seed)
+        return {
+            "best_model_name": "cached-test-model",
+            "best_model": _CachedSeedTestModel(),
+            "seed": seed,
+        }
+
+    monkeypatch.setattr(evaluation, "make_splits", counted_make_splits)
+    monkeypatch.setattr(evaluation, "fit_models", fake_fit_models)
+    cache_dir = tmp_path / "seeds"
+    identity = {
+        "data_hash": "data-v1",
+        "config_hash": "config-v1",
+        "code_version": "code-v1",
+    }
+
+    first, _, _ = evaluation.evaluate_seed_runs(
+        sample_frame,
+        cache_dir=cache_dir,
+        cache_identity=identity,
+    )
+    assert first["run_count"] == 5
+    assert fit_seeds == list(SEED_SENSITIVITY_SEEDS)
+
+    fit_seeds.clear()
+    split_seeds.clear()
+    second, _, _ = evaluation.evaluate_seed_runs(
+        sample_frame,
+        cache_dir=cache_dir,
+        cache_identity=identity,
+    )
+    assert second == first
+    assert fit_seeds == []
+    assert split_seeds == []
+
+    changed_identity = {**identity, "config_hash": "config-v2"}
+    evaluation.evaluate_seed_runs(
+        sample_frame,
+        cache_dir=cache_dir,
+        cache_identity=changed_identity,
+    )
+    assert fit_seeds == list(SEED_SENSITIVITY_SEEDS)
+    assert split_seeds == list(SEED_SENSITIVITY_SEEDS)
+
+
 def test_app_prediction_helper_accepts_numeric_photometry(trained_sample) -> None:
     _, trained = trained_sample
     model_bundle = {
@@ -120,6 +203,46 @@ def test_app_prediction_helper_accepts_numeric_photometry(trained_sample) -> Non
     assert sum(result[f"probability_{label}"] for label in CLASS_ORDER) == pytest.approx(1.0)
     batch = predict_frame(model_bundle, pd.DataFrame([example]))
     assert len(batch) == 1
+
+
+def test_prediction_reliability_warnings_cover_magnitudes_and_colours(
+    sample_frame: pd.DataFrame,
+) -> None:
+    from skyclass.config import PHOTOMETRY_COLUMNS
+
+    sample_features = compute_features(sample_frame)
+    ranges = {
+        name: {
+            "min": float(sample_features[name].min()),
+            "max": float(sample_features[name].max()),
+        }
+        for name in ("u_g", "g_r", "r_i", "i_z", "u_r", "g_i")
+    }
+    bundle = {"metadata": {"training_color_ranges": ranges}}
+    observation = {
+        name: float(value)
+        for name, value in sample_frame.loc[:, list(PHOTOMETRY_COLUMNS)].iloc[0].items()
+    }
+
+    assert prediction_reliability_warnings(observation, bundle) == []
+
+    out_of_range_magnitude = {**observation, "psfMag_u": 9.0}
+    magnitude_warnings = prediction_reliability_warnings(out_of_range_magnitude, bundle)
+    assert any("magnitudes outside 10 to 25" in warning for warning in magnitude_warnings)
+    assert all("unreliable" in warning for warning in magnitude_warnings)
+
+    color_value = float(compute_features(pd.DataFrame([observation])).iloc[0]["u_g"])
+    color_bundle = {
+        "metadata": {
+            "training_color_ranges": {
+                **ranges,
+                "u_g": {"min": color_value + 0.1, "max": color_value + 1.0},
+            }
+        }
+    }
+    color_warnings = prediction_reliability_warnings(observation, color_bundle)
+    assert any("colours outside the training ranges" in warning for warning in color_warnings)
+    assert all("unreliable" in warning for warning in color_warnings)
 
 
 def test_upload_rejects_forbidden_columns_and_oversized_input() -> None:
@@ -256,3 +379,38 @@ def test_run_metrics_json_converts_non_finite_values_to_null() -> None:
     import json
 
     assert json.dumps(cleaned, allow_nan=False) == '{"analysis": [{"empty_rate": null}]}'
+
+
+def test_failed_staged_run_preserves_published_outputs(tmp_path) -> None:
+    from scripts.run_all import _run_transaction
+
+    artifacts_dir = tmp_path / "artifacts"
+    artifacts_dir.mkdir()
+    existing_metrics = artifacts_dir / "metrics.json"
+    existing_metrics.write_text('{"last_good": true}\n', encoding="utf-8")
+    readme_path = tmp_path / "README.md"
+    readme_path.write_text("last good README\n", encoding="utf-8")
+    report_path = tmp_path / "REPORT.md"
+    report_path.write_text("last good report\n", encoding="utf-8")
+    staging_root = tmp_path / "artifacts_tmp"
+
+    def failing_build(staged_artifacts, staging_dir):
+        staged_artifacts.mkdir()
+        (staged_artifacts / "metrics.json").write_text('{"partial": true}\n', encoding="utf-8")
+        (staging_dir / "README.md").write_text("partial README\n", encoding="utf-8")
+        (staging_dir / "REPORT.md").write_text("partial report\n", encoding="utf-8")
+        raise RuntimeError("simulated failure before publication")
+
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        _run_transaction(
+            failing_build,
+            artifacts_dir=artifacts_dir,
+            staging_root=staging_root,
+            readme_path=readme_path,
+            report_path=report_path,
+        )
+
+    assert existing_metrics.read_text(encoding="utf-8") == '{"last_good": true}\n'
+    assert readme_path.read_text(encoding="utf-8") == "last good README\n"
+    assert report_path.read_text(encoding="utf-8") == "last good report\n"
+    assert not staging_root.exists()

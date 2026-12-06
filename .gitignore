@@ -25,3 +25,4 @@ data/raw/chunks/
 Thumbs.db
 *.swp
 *.swo
+artifacts_tmp/

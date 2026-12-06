@@ -18,6 +18,7 @@ from skyclass.config import (  # noqa: E402
     FIGURES_DIR,
     METRICS_PATH,
     PHOTOMETRY_COLUMNS,
+    QUALITY_CUT_ORDER,
     TABLES_DIR,
     UPLOAD_MAX_ROWS,
 )
@@ -26,6 +27,7 @@ from skyclass.predict import (  # noqa: E402
     load_example_observation,
     predict_frame,
     predict_observation,
+    prediction_reliability_warnings,
     validate_photometry_input,
 )
 
@@ -115,6 +117,8 @@ def predict_tab(model_bundle: dict) -> None:
         submitted = st.form_submit_button("Predict class")
     if submitted:
         try:
+            for warning in prediction_reliability_warnings(observation, model_bundle):
+                st.warning(warning)
             result = predict_observation(model_bundle, observation)
             st.success(
                 f"Predicted class: **{result['predicted_class']}** "
@@ -151,6 +155,8 @@ def predict_tab(model_bundle: dict) -> None:
         try:
             uploaded_frame = pd.read_csv(uploaded)
             validate_photometry_input(uploaded_frame, max_rows=UPLOAD_MAX_ROWS)
+            for warning in prediction_reliability_warnings(uploaded_frame, model_bundle):
+                st.warning(warning)
             results = predict_frame(model_bundle, uploaded_frame)
             st.dataframe(results, use_container_width=True, hide_index=True)
             st.download_button(
@@ -219,6 +225,26 @@ def about_tab() -> None:
         metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
         source = metrics["data_source"]
         dataset = metrics["dataset"]
+        cut_counts = source["cut_counts"]
+        pulled_rows = int(cut_counts["input_rows"])
+        zwarning_and_clean_removed = int(
+            cut_counts["nonzero_zWarning"] + cut_counts["not_clean_photometry"]
+        )
+        all_quality_cuts_removed = sum(
+            int(cut_counts[name]) for name in QUALITY_CUT_ORDER
+        )
+        st.subheader("Selection effects and scope")
+        st.write(
+            "Labels come from SDSS spectroscopy, and SDSS spectroscopic targets "
+            "are selected in part using colour-based criteria. The zWarning = 0 "
+            "and clean-photometry cuts together removed "
+            f"{zwarning_and_clean_removed:,} of {pulled_rows:,} pulled rows "
+            f"({zwarning_and_clean_removed / pulled_rows:.1%}); all quality cuts "
+            f"removed {all_quality_cuts_removed:,} rows "
+            f"({all_quality_cuts_removed / pulled_rows:.1%}). Results therefore "
+            "apply to well-measured, spectroscopically targeted objects and may "
+            "not transfer to arbitrary photometric objects."
+        )
         st.json(
             {
                 "data_source": source.get("source"),

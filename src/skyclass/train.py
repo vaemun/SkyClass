@@ -39,7 +39,7 @@ class DataSplits:
     ids_test: pd.Series
 
 
-def make_splits(frame: pd.DataFrame) -> DataSplits:
+def make_splits(frame: pd.DataFrame, *, seed: int = SEED) -> DataSplits:
     """Create stratified 70/15/15 partitions without putting identifiers in X."""
     features = compute_features(frame)
     forbidden = set(features.columns).intersection(FORBIDDEN_FEATURE_COLUMNS)
@@ -51,13 +51,13 @@ def make_splits(frame: pd.DataFrame) -> DataSplits:
     train_validation, test_indices = train_test_split(
         indices,
         test_size=0.15,
-        random_state=SEED,
+        random_state=seed,
         stratify=labels,
     )
     train_indices, validation_indices = train_test_split(
         train_validation,
         test_size=0.15 / 0.85,
-        random_state=SEED,
+        random_state=seed,
         stratify=labels.iloc[train_validation],
     )
     splits = DataSplits(
@@ -102,7 +102,12 @@ def _model_candidates() -> dict[str, list[dict[str, Any]]]:
     }
 
 
-def _estimator(name: str, params: dict[str, Any] | None = None) -> Pipeline:
+def _estimator(
+    name: str,
+    params: dict[str, Any] | None = None,
+    *,
+    seed: int = SEED,
+) -> Pipeline:
     params = params or {}
     if name == "majority_baseline":
         return _pipeline(DummyClassifier(strategy="most_frequent"))
@@ -125,7 +130,7 @@ def _estimator(name: str, params: dict[str, Any] | None = None) -> Pipeline:
                         C=1.0,
                         class_weight="balanced",
                         max_iter=1000,
-                        random_state=SEED,
+                        random_state=seed,
                         solver="lbfgs",
                     ),
                 ),
@@ -140,7 +145,7 @@ def _estimator(name: str, params: dict[str, Any] | None = None) -> Pipeline:
                     else None
                 ),
                 n_jobs=1,
-                random_state=SEED,
+                random_state=seed,
                 **params,
             )
         )
@@ -149,16 +154,21 @@ def _estimator(name: str, params: dict[str, Any] | None = None) -> Pipeline:
             HistGradientBoostingClassifier(
                 class_weight="balanced" if name == "hist_gradient_boosting" else None,
                 early_stopping=False,
-                random_state=SEED,
+                random_state=seed,
                 **params,
             )
         )
     raise ValueError(f"Unknown model: {name}")
 
 
-def _oversample(X: pd.DataFrame, y: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+def _oversample(
+    X: pd.DataFrame,
+    y: pd.Series,
+    *,
+    seed: int = SEED,
+) -> tuple[pd.DataFrame, pd.Series]:
     """Randomly oversample minority classes using training rows only."""
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(seed)
     class_indices = [np.flatnonzero(y.to_numpy() == label) for label in sorted(y.unique())]
     target_size = max(len(indices) for indices in class_indices)
     sampled = np.concatenate(
@@ -176,17 +186,19 @@ def _fit_candidate(
     params: dict[str, Any],
     X: pd.DataFrame,
     y: pd.Series,
+    *,
+    seed: int = SEED,
 ) -> Pipeline:
     if name == "random_forest_oversampled":
-        X_fit, y_fit = _oversample(X, y)
+        X_fit, y_fit = _oversample(X, y, seed=seed)
     else:
         X_fit, y_fit = X, y
-    return _estimator(name, params).fit(X_fit, y_fit)
+    return _estimator(name, params, seed=seed).fit(X_fit, y_fit)
 
 
-def fit_models(splits: DataSplits) -> dict[str, Any]:
+def fit_models(splits: DataSplits, *, seed: int = SEED) -> dict[str, Any]:
     """Tune on validation only, refit on train+validation, then calibrate winner."""
-    majority_validation = _estimator("majority_baseline").fit(
+    majority_validation = _estimator("majority_baseline", seed=seed).fit(
         splits.X_train, splits.y_train
     )
     validation_scores: dict[str, float] = {
@@ -202,7 +214,9 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
     }
     selected_params: dict[str, dict[str, Any]] = {"majority_baseline": {}}
     validation_estimators: dict[str, Pipeline] = {}
-    validation_estimators["logistic_baseline"] = _estimator("logistic_baseline").fit(
+    validation_estimators["logistic_baseline"] = _estimator(
+        "logistic_baseline", seed=seed
+    ).fit(
         splits.X_train, splits.y_train
     )
     validation_scores["logistic_baseline"] = float(
@@ -220,7 +234,9 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
     for model_name, candidates in _model_candidates().items():
         best_score = -1.0
         for params in candidates:
-            candidate = _fit_candidate(model_name, params, splits.X_train, splits.y_train)
+            candidate = _fit_candidate(
+                model_name, params, splits.X_train, splits.y_train, seed=seed
+            )
             score = float(
                 f1_score(
                     splits.y_validation,
@@ -242,7 +258,9 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
         ("random_forest_oversampled", "random_forest"),
     ):
         params = dict(selected_params[base_name])
-        estimator = _fit_candidate(model_name, params, splits.X_train, splits.y_train)
+        estimator = _fit_candidate(
+            model_name, params, splits.X_train, splits.y_train, seed=seed
+        )
         validation_estimators[model_name] = estimator
         selected_params[model_name] = params
         validation_scores[model_name] = float(
@@ -284,19 +302,20 @@ def fit_models(splits: DataSplits) -> dict[str, Any]:
             base_name = model_name.removesuffix("_unweighted").removesuffix("_oversampled")
             params = selected_params.get(base_name, {})
         fitted_models[model_name] = _fit_candidate(
-            model_name, params, development_X, development_y
+            model_name, params, development_X, development_y, seed=seed
         )
 
-    selected_base = _estimator(winner, selected_params[winner])
+    selected_base = _estimator(winner, selected_params[winner], seed=seed)
     calibrated_model = CalibratedClassifierCV(
         estimator=selected_base,
         method="sigmoid",
-        cv=StratifiedKFold(n_splits=3, shuffle=True, random_state=SEED),
+        cv=StratifiedKFold(n_splits=3, shuffle=True, random_state=seed),
     )
     calibrated_model.fit(development_X, development_y)
     fitted_models[winner] = calibrated_model
 
     return {
+        "seed": seed,
         "models": fitted_models,
         "best_model_name": winner,
         "best_model": calibrated_model,

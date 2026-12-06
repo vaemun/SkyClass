@@ -4,7 +4,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED = 42
+SEED_SENSITIVITY_SEEDS = tuple(range(SEED, SEED + 5))
 CLASS_ORDER = ("STAR", "GALAXY", "QSO")
+MAGNITUDE_MIN = 10.0
+MAGNITUDE_MAX = 25.0
 QUALITY_CUT_ORDER = (
     "non_target_class",
     "duplicate_objID",
@@ -31,6 +34,7 @@ SDSS_ENDPOINT = "https://skyserver.sdss.org/dr17/SkyServerWS/SearchTools/SqlSear
 UPLOAD_MAX_ROWS = 2000
 
 PSF_MAG_COLUMNS = tuple(f"psfMag_{band}" for band in "ugriz")
+MAGNITUDE_INPUT_COLUMNS = (*PSF_MAG_COLUMNS, "modelMag_r")
 PSF_ERROR_COLUMNS = tuple(f"psfMagErr_{band}" for band in "ugriz")
 MODEL_MAG_COLUMNS = tuple(f"modelMag_{band}" for band in "ugriz")
 EXTINCTION_COLUMNS = tuple(f"extinction_{band}" for band in "ugriz")
