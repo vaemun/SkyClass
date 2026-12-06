@@ -25,7 +25,8 @@ is **0.9272**. Per-class recall:
   outside that range. The risk difference was
   0.236 (95% interval
   0.195 to
-  0.281).
+  0.281); two-sided Fisher exact p-value:
+  4.03e-40.
 - The weakest class pair by combined off-diagonal errors was **QSO/STAR**
   (430 total; STAR to QSO: 226 + QSO to STAR: 204).
 - In the logistic-regression ablation, adding the morphology proxy to colours
@@ -105,7 +106,10 @@ substituting test data.
 - `src/skyclass/`: acquisition, cleaning, features, training, prediction,
   evaluation, and analysis.
 - `scripts/pull_sdss.py`: resumable acquisition from `https://skyserver.sdss.org/dr17/SkyServerWS/SearchTools/SqlSearch`.
-- `scripts/run_all.py`: training, held-out evaluation, figures, CSVs, and report.
+- `scripts/run_all.py`: resumable per-seed training, held-out evaluation, figures,
+  CSVs, and report. Seed caches in `artifacts_tmp/seeds/` are reused only when
+  their data, configuration, and source-code fingerprints match; final outputs
+  are published only after the complete build succeeds.
 - `artifacts/`: fitted model, feature list, metrics, tables, and figures.
 - `app/streamlit_app.py`: prediction and results interface.
 - `tests/`: offline tests using a real-row sample.

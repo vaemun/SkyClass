@@ -30,6 +30,17 @@ mutually exclusive; later cuts apply only to rows surviving earlier cuts.
 | not_clean_photometry | (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 | 16442 |
 | invalid_or_out_of_range_magnitude | all PSF and model magnitudes are finite, not -9999, and between 10 and 25 | 13998 |
 
+## Selection effects and scope
+
+Labels come from SDSS spectroscopy. SDSS spectroscopic targets are selected
+in part using colour-based criteria. The `zWarning = 0` and clean-photometry
+cuts together removed **28022** of **146992**
+pulled rows (**19.1%**); all quality
+cuts removed **42020** rows
+(**28.6%**). Results therefore apply
+to well-measured, spectroscopically targeted objects and may not transfer to
+arbitrary photometric objects.
+
 ## Model selection and held-out evaluation
 
 Models were selected by validation macro F1; the held-out test partition was
@@ -91,6 +102,23 @@ Intervals are class-stratified percentile bootstrap intervals from
 | star_roc_auc | 0.9905 | 0.9889–0.9919 |
 | weighted_f1 | 0.9449 | 0.9416–0.9484 |
 
+These class-stratified bootstrap intervals resample the fixed seed-42
+test predictions. They quantify test-sample resampling uncertainty conditional
+on that split and trained model; they do not measure split/training-seed
+variation or selection effects.
+
+Seed sensitivity across seeds **42, 43, 44, 45, 46** repeats splitting, model
+selection, training, calibration, and test evaluation. The entries below are
+the mean and sample standard deviation across those runs; this spread is not
+a confidence interval and does not establish performance on untargeted objects.
+
+| Metric | Mean across seeds | Sample standard deviation |
+|---|---:|---:|
+| Macro F1 | 0.9295 | 0.0015 |
+| STAR recall | 0.9123 | 0.0032 |
+| GALAXY recall | 0.9772 | 0.0020 |
+| QSO recall | 0.8962 | 0.0044 |
+
 Expected calibration error: **0.0123**.
 One-vs-rest ROC-AUC and PR-AUC are included per class in `metrics.json` and the
 CSV comparison and bootstrap tables.
@@ -99,20 +127,20 @@ CSV comparison and bootstrap tables.
 
 Held-out errors: **865** of
 **15746** (rate **0.0549**).
-The locus comparison is based on redshift in the analysis-only table:
+The QSO error rate at z=2.5–3.5 was
+**31.2%** (145/464);
+outside that interval it was **7.6%**
+(220/2894). The risk difference
+was **0.236**
+(95% Newcombe-Wilson interval
+**0.195** to
+**0.281**); two-sided Fisher exact
+p-value: **4.03e-40**.
 
 | QSO subgroup | Objects | Errors | Error rate |
 |---|---:|---:|---:|
 | QSO z 2.5-3.5 | 464 | 145 | 0.3125 |
 | QSO outside z 2.5-3.5 | 2894 | 220 | 0.0760 |
-
-Risk difference (locus minus outside) is
-**0.2365**
-(95% Newcombe-Wilson interval
-**0.1947** to
-**0.2810**);
-two-sided Fisher exact p-value:
-**4.03e-40**.
 
 The CSV and figure artifacts cover class-pair confusions with example IDs;
 error rate versus r magnitude with Wilson intervals; GALAXY/QSO error rates
@@ -122,6 +150,22 @@ confidence histograms and abstention coverage; permutation importance,
 feature-group ablation and a learning curve; confidently wrong predictions
 with spectroscopic review notes; class-weighting/resampling comparisons; and
 the model limitations.
+
+### Morphology feature ablation
+
+The following seed-42 validation ablation compares colour
+features without and with `psf_minus_model_r`:
+
+| Metric | Colours only | Colours plus morphology | Change |
+|---|---:|---:|---:|
+| Validation macro F1 | 0.7067 | 0.8510 | +0.1443 |
+| STAR recall | 0.6833 | 0.8362 | +0.1528 |
+| GALAXY recall | 0.6904 | 0.9104 | +0.2200 |
+| QSO recall | 0.8472 | 0.8419 | -0.0054 |
+
+In particular, the STAR and QSO recall changes show how this morphology proxy
+shifts errors between those classes. This is a validation-set diagnostic, not
+a causal estimate. The SDSS `type` column is not used as a feature.
 
 ![bootstrap_intervals.png](artifacts/figures/bootstrap_intervals.png)
 ![class_distribution.png](artifacts/figures/class_distribution.png)

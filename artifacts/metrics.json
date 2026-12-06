@@ -16,6 +16,35 @@
       "class_imbalance_strategies",
       "model_limitations"
     ],
+    "feature_ablation": [
+      {
+        "feature_group": "colours_only",
+        "features": "u_g;g_r;r_i;i_z;u_r;g_i",
+        "galaxy_recall": 0.6904,
+        "macro_f1_change_vs_colours_only": 0.0,
+        "qso_recall": 0.8472304943418701,
+        "star_recall": 0.6833424958768554,
+        "validation_macro_f1": 0.7066978997761498
+      },
+      {
+        "feature_group": "colours_plus_morphology",
+        "features": "u_g;g_r;r_i;i_z;u_r;g_i;psf_minus_model_r",
+        "galaxy_recall": 0.9104,
+        "macro_f1_change_vs_colours_only": 0.1443240583471582,
+        "qso_recall": 0.841870160810006,
+        "star_recall": 0.8361737218251787,
+        "validation_macro_f1": 0.851021958123308
+      },
+      {
+        "feature_group": "colours_morphology_and_errors",
+        "features": "u_g;g_r;r_i;i_z;u_r;g_i;psf_minus_model_r;magerr_u;magerr_g;magerr_r;magerr_i;magerr_z;r_mag",
+        "galaxy_recall": 0.9338285714285716,
+        "macro_f1_change_vs_colours_only": 0.1594698312618712,
+        "qso_recall": 0.8808814770696843,
+        "star_recall": 0.8100604727872457,
+        "validation_macro_f1": 0.866167731038021
+      }
+    ],
     "most_confident_errors": 20,
     "redshift_locus_check": [
       {
@@ -669,6 +698,78 @@
     }
   ],
   "seed": 42,
+  "seed_sensitivity": {
+    "interpretation": "Across-seed variation reflects the specified split, model-selection, training, calibration, and test-evaluation runs; it is not a confidence interval.",
+    "run_count": 5,
+    "runs": [
+      {
+        "galaxy_recall": 0.9802285714285714,
+        "macro_f1": 0.9293181143081933,
+        "qso_recall": 0.8913043478260869,
+        "seed": 42,
+        "selected_model": "hist_gradient_boosting",
+        "star_recall": 0.9101154480483782
+      },
+      {
+        "galaxy_recall": 0.9756571428571429,
+        "macro_f1": 0.9274167635996297,
+        "qso_recall": 0.8963668850506253,
+        "seed": 43,
+        "selected_model": "hist_gradient_boosting",
+        "star_recall": 0.9081913139087411
+      },
+      {
+        "galaxy_recall": 0.9781714285714286,
+        "macro_f1": 0.9309996676154891,
+        "qso_recall": 0.8987492555092317,
+        "seed": 44,
+        "selected_model": "hist_gradient_boosting",
+        "star_recall": 0.9123144584936779
+      },
+      {
+        "galaxy_recall": 0.9761142857142857,
+        "macro_f1": 0.928797758293948,
+        "qso_recall": 0.8927933293627159,
+        "seed": 45,
+        "selected_model": "hist_gradient_boosting",
+        "star_recall": 0.9147883452446399
+      },
+      {
+        "galaxy_recall": 0.9756571428571429,
+        "macro_f1": 0.9309418495932976,
+        "qso_recall": 0.9020250148898153,
+        "seed": 46,
+        "selected_model": "hist_gradient_boosting",
+        "star_recall": 0.9158878504672897
+      }
+    ],
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "standard_deviation": "sample standard deviation (ddof=1)",
+    "summary": {
+      "galaxy_recall": {
+        "mean": 0.9771657142857144,
+        "std": 0.002003099638876033
+      },
+      "macro_f1": {
+        "mean": 0.9294948306821116,
+        "std": 0.0015160721714213585
+      },
+      "qso_recall": {
+        "mean": 0.896247766527695,
+        "std": 0.0043594368779428915
+      },
+      "star_recall": {
+        "mean": 0.9122594832325455,
+        "std": 0.0031902234507870616
+      }
+    }
+  },
   "selected_model": "hist_gradient_boosting",
   "selected_model_params": {
     "max_iter": 150,
@@ -732,6 +833,32 @@
     "star_recall": 0.9101154480483782,
     "star_roc_auc": 0.9905029646140572,
     "weighted_f1": 0.9449144603358621
+  },
+  "training_color_ranges": {
+    "g_i": {
+      "max": 5.163212179999995,
+      "min": -4.59843214
+    },
+    "g_r": {
+      "max": 4.0421017999999975,
+      "min": -3.7942601899999993
+    },
+    "i_z": {
+      "max": 3.3080582000000014,
+      "min": -4.12885271
+    },
+    "r_i": {
+      "max": 4.99072404,
+      "min": -5.421093859999999
+    },
+    "u_g": {
+      "max": 5.857002319999999,
+      "min": -2.7571528
+    },
+    "u_r": {
+      "max": 6.758445279999997,
+      "min": -2.441149500000005
+    }
   },
   "validation_macro_f1_by_model": {
     "hist_gradient_boosting": 0.9259993037716142,
