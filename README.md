@@ -17,8 +17,29 @@ is **0.9272**. Per-class recall:
 | GALAXY | 0.9802 | 8750 |
 | QSO | 0.8913 | 3358 |
 
-All reported values above are read from `artifacts/metrics.json`. The full
-methodology, uncertainty, cuts, and caveats are in `REPORT.md`.
+## Key findings
+
+- For QSOs at z=2.5–3.5, the error rate was
+  31.2% (145/464),
+  versus 7.6% (220/2894)
+  outside that range. The risk difference was
+  0.236 (95% interval
+  0.195 to
+  0.281).
+- The weakest class pair by combined off-diagonal errors was **QSO/STAR**
+  (430 total; STAR to QSO: 226 + QSO to STAR: 204).
+- In the logistic-regression ablation, adding the morphology proxy to colours
+  raised validation macro F1 from 0.7067 to
+  0.8510
+  (change +0.1443).
+
+![Confusion matrix](artifacts/figures/confusion_matrix.png)
+![Colour-colour errors](artifacts/figures/color_color_errors.png)
+![Errors by redshift](artifacts/figures/error_by_redshift.png)
+
+Top-line performance values are read from `artifacts/metrics.json`; findings
+above are generated from its analysis tables. The full methodology, uncertainty,
+cuts, and caveats are in `REPORT.md`.
 
 ## Data and leakage policy
 
@@ -39,7 +60,7 @@ without using it.
 | duplicate_objID | unique objID | 0 |
 | not_science_primary | sciencePrimary == 1 | 0 |
 | nonzero_zWarning | zWarning == 0 | 11580 |
-| not_clean_photometry | (flags & dbo.fPhotoFlags('BINNED1')) != 0 AND (flags & dbo.fPhotoFlags('SATURATED')) = 0 AND (flags & dbo.fPhotoFlags('EDGE')) = 0 AND (flags & dbo.fPhotoFlags('BLENDED')) = 0 AND (flags & dbo.fPhotoFlags('NODEBLEND')) = 0 AND (flags & dbo.fPhotoFlags('BRIGHT')) = 0 AND (flags & dbo.fPhotoFlags('DEBLEND_TOO_MANY_PEAKS')) = 0 AND (flags & dbo.fPhotoFlags('PEAKCENTER')) = 0 | 16442 |
+| not_clean_photometry | clean-photometry flag set (full expression in REPORT.md) | 16442 |
 | invalid_or_out_of_range_magnitude | all PSF and model magnitudes are finite, not -9999, and between 10 and 25 | 13998 |
 
 ## Installation and execution
@@ -58,6 +79,8 @@ python -m pytest
 streamlit run app/streamlit_app.py
 ```
 
+If activation is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 Linux or macOS:
 
 ```sh
@@ -72,9 +95,10 @@ streamlit run app/streamlit_app.py
 
 The pull script uses resumable chunks and saves real rows and acquisition
 metadata under the ignored `data/raw/` directory. It requires network access to
-the SDSS SkyServer. The checked-in test sample contains real rows for offline
-unit tests; it is not used as a fallback for training. If the full pull fails,
-the training pipeline stops rather than substituting test data.
+the SDSS SkyServer and takes several minutes to complete. The checked-in test
+sample contains real rows for offline unit tests; it is not used as a fallback
+for training. If the full pull fails, the training pipeline stops rather than
+substituting test data.
 
 ## Repository outputs
 
@@ -93,3 +117,10 @@ replace spectroscopy. Scores are conditional on this sample and its cuts.
 Subgroup results with small support are uncertain; probability estimates are
 not physical certainty. Consult `REPORT.md` before interpreting any model
 result.
+
+**Selection effects:** This deterministic modulo-partitioned sample comes
+from the SDSS DR17 spectroscopic catalog; it is not a simple random draw from
+all sky objects. Spectroscopic targeting, science-primary status, clean-
+photometry requirements, and magnitude limits shape the included population.
+Class balance and performance therefore describe this selected, quality-cut
+sample and may not generalize to untargeted objects or other surveys.

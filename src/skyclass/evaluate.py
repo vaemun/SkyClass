@@ -865,7 +865,7 @@ def write_readme(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         "duplicate_objID": cuts.get("deduplication"),
         "not_science_primary": cuts.get("science_primary"),
         "nonzero_zWarning": cuts.get("redshift_warning"),
-        "not_clean_photometry": cuts.get("clean_photometry"),
+        "not_clean_photometry": "clean-photometry flag set (full expression in REPORT.md)",
         "invalid_or_out_of_range_magnitude": cuts.get("valid_magnitudes"),
     }
     cut_rows = "\n".join(
@@ -877,6 +877,39 @@ def write_readme(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         f"| {row['class']} | {row['recall']:.4f} | {row['support']} |"
         for row in metrics["per_class_metrics"]
     )
+    tables_dir = metrics_path.parent / "tables"
+    qso_locus_table = pd.read_csv(tables_dir / "qso_stellar_locus_check.csv")
+    qso_locus = qso_locus_table.loc[
+        qso_locus_table["comparison"] == "QSO z 2.5-3.5"
+    ].iloc[0]
+    qso_outside = qso_locus_table.loc[
+        qso_locus_table["comparison"] == "QSO outside z 2.5-3.5"
+    ].iloc[0]
+    confidence_level = metrics["bootstrap"]["confidence_level"]
+
+    confusion_pairs = pd.read_csv(tables_dir / "confusion_pairs.csv")
+    directional_errors = confusion_pairs.loc[
+        confusion_pairs["true_label"] != confusion_pairs["predicted_label"]
+    ].copy()
+    directional_errors["class_pair"] = directional_errors.apply(
+        lambda row: "/".join(sorted((row["true_label"], row["predicted_label"]))),
+        axis=1,
+    )
+    pair_totals = directional_errors.groupby("class_pair")["count"].sum()
+    weakest_pair = str(pair_totals.idxmax())
+    weakest_pair_rows = directional_errors.loc[
+        directional_errors["class_pair"] == weakest_pair
+    ]
+    weakest_pair_details = " + ".join(
+        f"{row['true_label']} to {row['predicted_label']}: {int(row['count'])}"
+        for row in weakest_pair_rows[
+            ["true_label", "predicted_label", "count"]
+        ].to_dict(orient="records")
+    )
+
+    ablation = pd.read_csv(tables_dir / "feature_ablation.csv").set_index("feature_group")
+    colours_only = ablation.loc["colours_only"]
+    colours_with_morphology = ablation.loc["colours_plus_morphology"]
     body = f"""# SkyClass
 
 SkyClass classifies SDSS objects as STAR, GALAXY, or QSO from photometry only.
@@ -894,8 +927,29 @@ is **{scores['macro_recall']:.4f}**. Per-class recall:
 |---|---:|---:|
 {recalls}
 
-All reported values above are read from `artifacts/metrics.json`. The full
-methodology, uncertainty, cuts, and caveats are in `REPORT.md`.
+## Key findings
+
+- For QSOs at z={qso_locus['z_min']:.1f}–{qso_locus['z_max']:.1f}, the error rate was
+  {qso_locus['error_rate']:.1%} ({int(qso_locus['errors'])}/{int(qso_locus['objects'])}),
+  versus {qso_outside['error_rate']:.1%} ({int(qso_outside['errors'])}/{int(qso_outside['objects'])})
+  outside that range. The risk difference was
+  {qso_locus['risk_difference_vs_outside']:.3f} ({confidence_level:.0%} interval
+  {qso_locus['risk_difference_ci_low']:.3f} to
+  {qso_locus['risk_difference_ci_high']:.3f}).
+- The weakest class pair by combined off-diagonal errors was **{weakest_pair}**
+  ({int(pair_totals.loc[weakest_pair])} total; {weakest_pair_details}).
+- In the logistic-regression ablation, adding the morphology proxy to colours
+  raised validation macro F1 from {colours_only['validation_macro_f1']:.4f} to
+  {colours_with_morphology['validation_macro_f1']:.4f}
+  (change {colours_with_morphology['macro_f1_change_vs_colours_only']:+.4f}).
+
+![Confusion matrix](artifacts/figures/confusion_matrix.png)
+![Colour-colour errors](artifacts/figures/color_color_errors.png)
+![Errors by redshift](artifacts/figures/error_by_redshift.png)
+
+Top-line performance values are read from `artifacts/metrics.json`; findings
+above are generated from its analysis tables. The full methodology, uncertainty,
+cuts, and caveats are in `REPORT.md`.
 
 ## Data and leakage policy
 
@@ -930,6 +984,8 @@ python -m pytest
 streamlit run app/streamlit_app.py
 ```
 
+If activation is blocked, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 Linux or macOS:
 
 ```sh
@@ -944,9 +1000,10 @@ streamlit run app/streamlit_app.py
 
 The pull script uses resumable chunks and saves real rows and acquisition
 metadata under the ignored `data/raw/` directory. It requires network access to
-the SDSS SkyServer. The checked-in test sample contains real rows for offline
-unit tests; it is not used as a fallback for training. If the full pull fails,
-the training pipeline stops rather than substituting test data.
+the SDSS SkyServer and takes several minutes to complete. The checked-in test
+sample contains real rows for offline unit tests; it is not used as a fallback
+for training. If the full pull fails, the training pipeline stops rather than
+substituting test data.
 
 ## Repository outputs
 
@@ -965,5 +1022,12 @@ replace spectroscopy. Scores are conditional on this sample and its cuts.
 Subgroup results with small support are uncertain; probability estimates are
 not physical certainty. Consult `REPORT.md` before interpreting any model
 result.
+
+**Selection effects:** This deterministic modulo-partitioned sample comes
+from the SDSS DR17 spectroscopic catalog; it is not a simple random draw from
+all sky objects. Spectroscopic targeting, science-primary status, clean-
+photometry requirements, and magnitude limits shape the included population.
+Class balance and performance therefore describe this selected, quality-cut
+sample and may not generalize to untargeted objects or other surveys.
 """
     output_path.write_text(body, encoding="utf-8")
