@@ -518,8 +518,8 @@ def run_error_analyses(
     fig.savefig(FIG_DIR / "confidence_abstention.png", dpi=160)
     plt.close(fig)
 
-    development_x = splits.X_train
-    development_y = splits.y_train
+    train_x = splits.X_train
+    train_y = splits.y_train
     validation_x = splits.X_validation
     feature_groups = {
         "colours_only": list(COLOR_FEATURES),
@@ -547,7 +547,7 @@ def run_error_analyses(
                 solver="lbfgs",
             ),
         )
-        estimator.fit(development_x[columns], development_y)
+        estimator.fit(train_x[columns], train_y)
         prediction = estimator.predict(validation_x[columns])
         score = f1_score(
             splits.y_validation,
@@ -591,13 +591,13 @@ def run_error_analyses(
     plt.close(fig)
 
     learning_rows = []
-    learning_order = np.random.default_rng(SEED).permutation(len(development_y))
+    learning_order = np.random.default_rng(SEED).permutation(len(train_y))
     for fraction in (0.1, 0.25, 0.5, 0.75, 1.0):
-        count = max(3, int(len(development_y) * fraction))
-        count = min(count, len(development_y))
+        count = max(3, int(len(train_y) * fraction))
+        count = min(count, len(train_y))
         selected_rows = learning_order[:count]
-        subset_x = development_x.iloc[selected_rows]
-        subset_y = development_y.iloc[selected_rows]
+        subset_x = train_x.iloc[selected_rows]
+        subset_y = train_y.iloc[selected_rows]
         learner = make_pipeline(
             SimpleImputer(strategy="median", keep_empty_features=True),
             StandardScaler(),
@@ -619,7 +619,7 @@ def run_error_analyses(
         learning_rows.append(
             {
                 "training_rows": count,
-                "training_fraction": count / len(development_y),
+                "training_fraction": count / len(train_y),
                 "validation_macro_f1": float(score),
             }
         )

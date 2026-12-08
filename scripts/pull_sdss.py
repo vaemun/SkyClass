@@ -294,8 +294,10 @@ def pull(
         raise RuntimeError("No complete SpecPhoto chunks are available")
 
     combined = pd.concat(frames, ignore_index=True)
-    cleaned, cut_counts = clean_photometry_frame(combined)
     raw = combined.drop_duplicates(subset="objID", keep="first").reset_index(drop=True)
+    # Count cuts on the same deduplicated frame that is cached, so the recorded
+    # counts match a fresh recomputation from the cache (no duplicate_objID cut).
+    cleaned, cut_counts = clean_photometry_frame(raw)
     raw.to_csv(ACQUIRED_DATA_PATH, index=False)
     sample = cleaned.sample(
         n=min(300, len(cleaned)),
@@ -308,6 +310,7 @@ def pull(
             "acquisition_success": True,
             "raw_rows": int(len(raw)),
             "rows_before_deduplication": int(len(combined)),
+            "cut_rows_before_deduplication": int(len(combined) - len(raw)),
             "clean_rows": int(len(cleaned)),
             "rows_per_chunk": {
                 key: value["rows"] for key, value in sorted(metadata["chunks"].items())

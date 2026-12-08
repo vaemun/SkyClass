@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from io import BytesIO
 
 import numpy as np
@@ -282,6 +283,17 @@ def test_cleaning_deduplicates_and_applies_quality_cuts(sample_frame: pd.DataFra
     ]
 
 
+def test_every_app_figure_is_produced_by_the_pipeline() -> None:
+    from skyclass.config import FIGURES_DIR, PIPELINE_FIGURES, ROOT
+
+    app_source = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    referenced = set(re.findall(r'_show_saved_figure\(\s*"([^"]+)"', app_source))
+    assert referenced, "the Streamlit app should display saved figures"
+    assert referenced <= set(PIPELINE_FIGURES), sorted(referenced - set(PIPELINE_FIGURES))
+    missing = sorted(name for name in referenced if not (FIGURES_DIR / name).exists())
+    assert not missing, f"app-referenced figures missing from artifacts: {missing}"
+
+
 def test_skyserver_csv_marker_is_parsed() -> None:
     parsed = parse_skyserver_csv("#Table1\nobjID,class\n1,STAR\n")
     assert parsed.to_dict(orient="records") == [{"objID": 1, "class": "STAR"}]
@@ -333,6 +345,16 @@ def test_pull_resumes_chunks_and_deduplicates(
     assert first_meta["clean_rows"] == 1
     assert calls["chunks"] == 1
 
+    from skyclass.data import clean_photometry_frame
+
+    assert first_meta["rows_before_deduplication"] == 2
+    assert first_meta["cut_rows_before_deduplication"] == 1
+    _, recomputed_counts = clean_photometry_frame(first)
+    assert first_meta["cut_counts"]["duplicate_objID"] == 0
+    assert {
+        name: first_meta["cut_counts"][name] for name in recomputed_counts
+    } == recomputed_counts
+
     def unexpected_request(*_args, **_kwargs):
         raise AssertionError("A completed chunk should be resumed from disk")
 
@@ -340,6 +362,7 @@ def test_pull_resumes_chunks_and_deduplicates(
     second, second_meta = pull_sdss(target_rows=1)
     assert len(second) == 1
     assert second_meta["clean_rows"] == 1
+    assert second_meta["cut_counts"] == first_meta["cut_counts"]
     assert second_meta["chunks"]["17"]["status"] == "resumed"
     assert "specObjID % 251 = 17" in second_meta["chunks"]["17"]["query"]
     assert calls["chunks"] == 1

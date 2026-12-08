@@ -668,6 +668,7 @@ def evaluate_models(
     bootstrap.to_csv(TABLES_DIR / "bootstrap_confidence_intervals.csv", index=False)
     reliability = _reliability_table(splits.y_test, y_probability, model_classes)
     reliability.to_csv(TABLES_DIR / "reliability.csv", index=False)
+    _save_reliability(reliability)
     _save_confusion(splits.y_test, y_pred)
     per_class = _save_class_performance(splits.y_test, y_pred)
     importance = _save_feature_importance(trained, splits)
@@ -912,6 +913,23 @@ def write_report(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         f"{seed_sensitivity['summary'][key]['std']:.4f} |"
         for label, key in seed_metric_labels
     )
+    comparison_by_model = {row["model"]: row for row in metrics["model_comparison"]}
+    selected_row = comparison_by_model[metrics["selected_model"]]
+    unweighted_row = comparison_by_model.get(f"{metrics['selected_model']}_unweighted")
+    selection_note = (
+        "The selection rule was fixed in advance as the highest validation macro "
+        f"F1, before any test score was computed; the class-weighted variant was "
+        f"selected with validation macro F1 "
+        f"{selected_row['validation_macro_f1']:.4f}."
+    )
+    if unweighted_row is not None:
+        selection_note += (
+            f" The unweighted variant scored "
+            f"{unweighted_row['validation_macro_f1']:.4f} on validation and "
+            f"{unweighted_row['macro_f1']:.4f} versus "
+            f"{selected_row['macro_f1']:.4f} on test, so the two are within noise. "
+            "The test set was not used to choose between them."
+        )
     ablation_rows = metrics.get("analysis", {}).get("feature_ablation", [])
     ablation_by_group = {row["feature_group"]: row for row in ablation_rows}
     colours_only = ablation_by_group["colours_only"]
@@ -920,6 +938,12 @@ def write_report(metrics_path: Path = METRICS_PATH, output_path: Path | None = N
         key: colours_with_morphology[key] - colours_only[key]
         for key in ("validation_macro_f1", "star_recall", "galaxy_recall", "qso_recall")
     }
+    importance_table = pd.read_csv(metrics_path.parent / "tables" / "feature_importance.csv")
+    morphology_importance = float(
+        importance_table.loc[
+            importance_table["feature"] == "psf_minus_model_r", "mean_macro_f1_decrease"
+        ].iloc[0]
+    )
     ablation_table = "\n".join(
         f"| {label} | {colours_only[key]:.4f} | "
         f"{colours_with_morphology[key]:.4f} | {ablation_delta[key]:+.4f} |"
@@ -978,6 +1002,10 @@ arbitrary photometric objects.
 Models were selected by validation macro F1; the held-out test partition was
 evaluated after model selection. Selected model: **{metrics['selected_model']}**.
 Calibration: {metrics['calibration']}.
+
+### Model selection note
+
+{selection_note}
 
 Macro F1 is the primary aggregate score. Held-out macro F1 is
 **{test['macro_f1']:.4f}** with macro recall **{test['macro_recall']:.4f}**;
@@ -1050,6 +1078,9 @@ the model limitations.
 
 ### Morphology feature ablation
 
+The feature-group ablation and the learning curve use a logistic-regression
+stand-in, fit on the training split and scored on the validation split, not the
+selected gradient-boosting model, and the test partition is not used for either.
 The following seed-{metrics['seed']} validation ablation compares colour
 features without and with `psf_minus_model_r`:
 
@@ -1058,8 +1089,18 @@ features without and with `psf_minus_model_r`:
 {ablation_table}
 
 In particular, the STAR and QSO recall changes show how this morphology proxy
-shifts errors between those classes. This is a validation-set diagnostic, not
-a causal estimate. The SDSS `type` column is not used as a feature.
+shifts errors between those classes. This linear ablation shows a large
+dependence of macro F1 on `psf_minus_model_r` (validation macro F1 from
+{colours_only['validation_macro_f1']:.4f} to {colours_with_morphology['validation_macro_f1']:.4f},
+a change of {ablation_delta['validation_macro_f1']:+.4f}), and the selected
+model's permutation importance for `psf_minus_model_r` is
+{morphology_importance:.4f} mean validation macro F1 decrease, which points
+the same way; the exact size of the dependence for the selected model was not
+measured by an ablation. QSO recall moves only from
+{colours_only['qso_recall']:.4f} to {colours_with_morphology['qso_recall']:.4f}
+({ablation_delta['qso_recall']:+.4f}) and barely changes with it. This is a
+validation-set diagnostic, not a causal estimate. The SDSS `type` column is not
+used as a feature.
 
 {figure_links}
 

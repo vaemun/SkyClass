@@ -30,6 +30,33 @@ MODEL_PATH = ARTIFACTS_DIR / "skyclass_model.joblib"
 METRICS_PATH = ARTIFACTS_DIR / "metrics.json"
 FEATURE_LIST_PATH = ARTIFACTS_DIR / "features.json"
 
+# Every figure the reproducible pipeline writes into artifacts/figures/.
+PIPELINE_FIGURES = (
+    "bootstrap_intervals.png",
+    "class_distribution.png",
+    "color_color_errors.png",
+    "confidence_abstention.png",
+    "confidence_by_error.png",
+    "confusion_matrix.png",
+    "confusion_pairs.png",
+    "error_by_color.png",
+    "error_by_morphology.png",
+    "error_by_photometric_error.png",
+    "error_by_r_magnitude.png",
+    "error_by_redshift.png",
+    "errors_by_sky_region.png",
+    "feature_ablation.png",
+    "feature_importance.png",
+    "imbalance_strategy.png",
+    "learning_curve.png",
+    "model_limitations.png",
+    "most_confident_wrong.png",
+    "per_class_performance.png",
+    "reliability.png",
+    "sdss_magnitude_by_class.png",
+    "sdss_sky_coverage.png",
+)
+
 SDSS_ENDPOINT = "https://skyserver.sdss.org/dr17/SkyServerWS/SearchTools/SqlSearch"
 UPLOAD_MAX_ROWS = 2000
 

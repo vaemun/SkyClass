@@ -47,6 +47,10 @@ Models were selected by validation macro F1; the held-out test partition was
 evaluated after model selection. Selected model: **hist_gradient_boosting**.
 Calibration: sigmoid, stratified three-fold cross-validation on train+validation.
 
+### Model selection note
+
+The selection rule was fixed in advance as the highest validation macro F1, before any test score was computed; the class-weighted variant was selected with validation macro F1 0.9260. The unweighted variant scored 0.9250 on validation and 0.9310 versus 0.9293 on test, so the two are within noise. The test set was not used to choose between them.
+
 Macro F1 is the primary aggregate score. Held-out macro F1 is
 **0.9293** with macro recall **0.9272**;
 per-class recall is shown below. Accuracy is included for context, not as the
@@ -153,6 +157,9 @@ the model limitations.
 
 ### Morphology feature ablation
 
+The feature-group ablation and the learning curve use a logistic-regression
+stand-in, fit on the training split and scored on the validation split, not the
+selected gradient-boosting model, and the test partition is not used for either.
 The following seed-42 validation ablation compares colour
 features without and with `psf_minus_model_r`:
 
@@ -164,8 +171,18 @@ features without and with `psf_minus_model_r`:
 | QSO recall | 0.8472 | 0.8419 | -0.0054 |
 
 In particular, the STAR and QSO recall changes show how this morphology proxy
-shifts errors between those classes. This is a validation-set diagnostic, not
-a causal estimate. The SDSS `type` column is not used as a feature.
+shifts errors between those classes. This linear ablation shows a large
+dependence of macro F1 on `psf_minus_model_r` (validation macro F1 from
+0.7067 to 0.8510,
+a change of +0.1443), and the selected
+model's permutation importance for `psf_minus_model_r` is
+0.3668 mean validation macro F1 decrease, which points
+the same way; the exact size of the dependence for the selected model was not
+measured by an ablation. QSO recall moves only from
+0.8472 to 0.8419
+(-0.0054) and barely changes with it. This is a
+validation-set diagnostic, not a causal estimate. The SDSS `type` column is not
+used as a feature.
 
 ![bootstrap_intervals.png](artifacts/figures/bootstrap_intervals.png)
 ![class_distribution.png](artifacts/figures/class_distribution.png)
